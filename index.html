@@ -613,11 +613,11 @@ code { font-size: 12.5px; background: var(--bg); border: 1px solid var(--line-2)
 .mrow .tip-trunc.tip-full { max-width: 100%; }
 .ov-sub { margin: 18px 0 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .tb tr.faded td { opacity: 0.5; }
-.tb tr.plan td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.tb tr.plan td, .tb tr.plan-detail td { background: color-mix(in srgb, var(--accent) 13%, transparent); }
 .tb tr.plan td { border-bottom: none; }
 .tb tr.plan-detail td { font-size: 12px; color: var(--text-2); padding-top: 0; white-space: normal !important; overflow: visible !important; }
-.tb tr.plan-detail td { box-shadow: inset 3px 0 0 var(--accent); }
-.plan-tag { font-size: 11px; color: var(--accent); margin-left: 4px; }
+.tb-fix td.ov-t { white-space: nowrap; overflow: hidden; }
+.tb-fix td.ov-t .lnk.trunc { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .mrow .tip-trunc > .lnk { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; max-width: 100%; }
 .mrow { flex-wrap: nowrap; }
 .tip-layer { position: fixed; z-index: 1001; max-width: min(360px, calc(100vw - 16px)); padding: 4px 8px; border: 1px solid var(--line-2); border-radius: 4px;
@@ -689,6 +689,7 @@ details.ks-klapp:not([open]) > summary { color: var(--text-2); font-weight: 500;
 .jc { border: 1px dashed var(--line-3); border-radius: 7px; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
 .jc-arten { display: flex; gap: 6px; flex-wrap: wrap; }
 .jc-text, .jc-np { width: 100%; background: var(--bg); border: 1px solid var(--line-2); border-radius: 6px; padding: 6px 8px; color: var(--text); resize: none; }
+.jc-text { min-height: calc(2 * 1.45em + 14px); line-height: 1.45; }
 .jc-np { width: 9em; }
 .jc-np[aria-invalid="true"] { border-color: var(--danger); }
 .jc-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -2716,7 +2717,7 @@ function titelRels(t) {
   };
 }
 
-// Titel-Kartei (D42): nach vier Fragen gegliedert – Zahlen, Warum, Wann raus (bzw. rein), Verlauf.
+// Titel-Kartei (D42): nach vier Fragen gegliedert – Zahlen, Warum, Wann raus (bzw. rein), Journal.
 // Selten gebrauchte Teile sind eingeklappt, solange sie leer sind; geöffnete bleiben beim Neuzeichnen offen.
 const karteiOffen = new Set();
 function abschnitt(id, key, titel, inhalt, o = {}) {
@@ -2783,7 +2784,8 @@ function titelBody(t) {
     html += abschnitt(t.id, 'einstieg', 'Wann steige ich ein',
       `${kfText('Wann einsteigen', 'einstieg_text', t.einstieg_text, { multiline: true, placeholder: 'z. B. Rückgang um 20 % vom Hoch, oder ein Ereignis' })}
       <div class="kf-grid">${markKind(kfDate('Erreicht am', 'einstieg_erreicht', t.einstieg_erreicht, { describedby: 'einst-hint' }), 'einstieg_erreicht', 'date')}</div>
-      <p class="kf-hint" id="einst-hint">Ein Datum zeigt den Titel unter «Gelegenheiten».</p>`);
+      <p class="kf-hint" id="einst-hint">Ein Datum zeigt den Titel unter «Gelegenheiten».</p>`,
+      { klappbar: true, gefuellt: !!(String(t.einstieg_text || '').trim() || t.einstieg_erreicht) });
   }
   // ---- Wann steige ich aus: Exit-Kriterium und nächste Prüfung zusammen
   const exitInhalt = `${exitVonKi(t) ? `<div class="herkunft-box" id="exit-ki"><span><strong>Von KI vorgeschlagen</strong>${t.exit_quelle ? ' · ' + escapeHtml(t.exit_quelle) : ''}. Bearbeiten oder übernehmen entfernt die Markierung.</span>
@@ -2813,9 +2815,9 @@ function titelBody(t) {
     <div class="kf kf-check"><input type="checkbox" id="kf-kauf_zeigen" data-field="kauf_zeigen" ${t.kauf_zeigen ? 'checked' : ''} aria-describedby="kauf-hint"><label for="kf-kauf_zeigen">In der Übersicht zeigen</label></div>
     <p class="kf-hint" id="kauf-hint">Erscheint in seiner Themengruppe; nach Kauf und Import verschwindet er.</p>`,
     { klappbar: true, gefuellt: !!(t.kauf_zeigen || t.kauf_datum || t.kauf_betrag != null) });
-  // ---- Verlauf: Journal (Erfassen erst auf Wunsch) und Buchungen
+  // ---- Journal (Erfassen erst auf Wunsch) und Buchungen
   const offenJ = karteiOffen.has(`${t.id}:jc`);
-  html += abschnitt(t.id, 'verlauf', 'Verlauf',
+  html += abschnitt(t.id, 'verlauf', 'Journal',
     `<div class="btn-row"><button type="button" class="btn btn-sm" id="btnJcAuf" aria-expanded="${offenJ}" aria-controls="jcBox">+ Eintrag</button>
       <button type="button" class="btn btn-sm" id="btnTitelLehre">+ Lehre</button></div>
     <div id="jcBox" ${offenJ ? '' : 'hidden'}>${journalComposer('titel')}</div>
@@ -2863,7 +2865,7 @@ function wireTitelBody(host, t) {
   if ($('btnJcAuf')) $('btnJcAuf').addEventListener('click', () => {
     const box = $('jcBox'), auf = box.hidden;
     box.hidden = !auf; $('btnJcAuf').setAttribute('aria-expanded', String(auf));
-    if (auf) { karteiOffen.add(`${id}:jc`); const ta = box.querySelector('textarea'); if (ta) ta.focus(); } else karteiOffen.delete(`${id}:jc`);
+    if (auf) { karteiOffen.add(`${id}:jc`); const ta = box.querySelector('textarea'); if (ta) { ta.dispatchEvent(new Event('input')); ta.focus(); } } else karteiOffen.delete(`${id}:jc`);
   });
   if ($('btnTitelLehre')) $('btnTitelLehre').addEventListener('click', () => neueLehre(Store.get('titel', id)));
   if ($('btnExitUebernehmen')) $('btnExitUebernehmen').addEventListener('click', () => {
@@ -3498,7 +3500,7 @@ function renderOverview() {
   const planCells = x => {
     const d = x.t.kauf_datum, faell = d && d <= heute;
     return {
-      titel: `${ovLink('titel', x.t.id, titelLabel(x.t), '', x.t.name || '')} <span class="plan-tag">geplant</span><span class="sr-only">, ${escapeHtml(x.t.name || '')}</span>`,
+      titel: `${ovLink('titel', x.t.id, titelLabel(x.t), 'trunc', [titelLabel(x.t), x.t.name !== titelLabel(x.t) ? x.t.name : '', 'Kauf geplant'].filter(Boolean).join(' · '))}<span class="sr-only">, ${x.t.name && x.t.name !== titelLabel(x.t) ? escapeHtml(x.t.name) + ', ' : ''}Kauf geplant</span>`,
       rolle: '<span class="muted">Kauf geplant</span>', depot: x.t.kauf_depot ? depotChip(x.t.kauf_depot) : '',
       wert: x.t.kauf_betrag != null ? `<span class="muted">${fmtCHF(x.t.kauf_betrag)}</span><span class="sr-only"> geplant</span>` : '<span class="muted">–</span>',
       anteil: '', seit: '',
@@ -3533,7 +3535,7 @@ function renderOverview() {
       : pruefungFaellig(x.t) ? '<span class="warn-t">fällig</span>' : exitErreicht(x.t) ? '<span class="warn-t">Schwelle</span>' : escapeHtml(datum);
     const punkte = mobil && multi ? ' ' + Array.from(new Set(x.pos.map(p => p.depot))).sort().map(d => `<span class="dpunkt" style="--dc:${depotFarbe(d)}" title="${escapeHtml(depotLabel(d))}"></span><span class="sr-only"> ${escapeHtml(depotLabel(d))}</span>`).join('') : '';
     return {
-      titel: `${ovLink('titel', x.t.id, titelLabel(x.t), '', x.t.name || '')}${punkte}<span class="sr-only">, ${escapeHtml(x.t.name || '')}</span>`,
+      titel: `${ovLink('titel', x.t.id, titelLabel(x.t), 'trunc', x.t.name || '')}${punkte}<span class="sr-only">, ${escapeHtml(x.t.name || '')}</span>`,
       rolle: escapeHtml(ROLLE_LABEL[titelRolle(x.t)] || ''),
       depot: depotZelle(x),
       wert: multi && !mobil ? wertZelle(x) : fmtCHF(x.wert),
@@ -3544,11 +3546,11 @@ function renderOverview() {
   };
   // [Schlüssel, Überschrift, Breite, Klasse]
   const spalten = mobil
-    ? [['titel', 'Titel', '34%', ''], ['wert', 'Wert CHF', '25%', 'r num'], ['seit', 'seit Kauf', '19%', 'r num'], ['pr', 'Prüfung', '22%', 'num pr']]
-    : [['titel', 'Titel', '11%', ''], ['rolle', 'Rolle', '11%', ''], ...(multi ? [['depot', 'Depot', '7%', '']] : []), ['wert', 'Wert CHF', '11%', 'r num'],
+    ? [['titel', 'Titel', '34%', 'ov-t'], ['wert', 'Wert CHF', '25%', 'r num'], ['seit', 'seit Kauf', '19%', 'r num'], ['pr', 'Prüfung', '22%', 'num pr']]
+    : [['titel', 'Titel', '11%', 'ov-t'], ['rolle', 'Rolle', '11%', ''], ...(multi ? [['depot', 'Depot', '7%', '']] : []), ['wert', 'Wert CHF', '11%', 'r num'],
        ['anteil', 'Anteil', '8%', 'r num'], ['seit', 'seit Kauf', '9%', 'r num'], ['exit', 'Exit-Kriterium', '', 'ex'], ['pr', 'Prüfung', '11%', 'num']];
   const row = x => {
-    const c = zeileCells(x), cls = x.plan ? 'plan' : istErinnerung(x.t) ? 'faded' : '';
+    const c = zeileCells(x), cls = x.plan || x.t.kauf_zeigen ? 'plan' : istErinnerung(x.t) ? 'faded' : '';
     let h = `<tr${cls ? ` class="${cls}"` : ''}>${spalten.map(([k, , , kc]) => `<td class="${kc}">${c[k]}</td>`).join('')}</tr>`;
     if (x.plan || x.t.kauf_zeigen) {
       const det = [x.plan ? '' : `Zukauf${x.t.kauf_betrag != null ? ' CHF ' + fmtCHF(x.t.kauf_betrag) : ''}`, produktZeile(x.t)].filter(Boolean).join(' · ');
