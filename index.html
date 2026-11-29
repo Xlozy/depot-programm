@@ -477,6 +477,17 @@ dialog::backdrop { background: transparent; }  /* bewusst ohne Abdunkelung */
 
 /* ---------- Einstellungen ---------- */
 .settings-section { margin-bottom: 22px; }
+/* PIN-Sperre (D36): Sichtschutz je Gerät; Daten werden erst nach dem Entsperren geladen */
+body.gesperrt > :not(#pinSperre) { display: none !important; }
+.pin-sperre { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--bg); z-index: 1000; padding: 24px; }
+.pin-sperre[hidden] { display: none; }
+.pin-box { display: flex; flex-direction: column; gap: 10px; width: min(280px, 100%); }
+.pin-titel { font-size: 20px; font-weight: 700; margin: 0 0 12px; }
+.pin-label { font-size: 13px; color: var(--text-2); }
+#pinInput { font-size: 22px; letter-spacing: 0.3em; padding: 10px 12px; border-radius: 6px; border: 1px solid var(--line-2); background: var(--raised); color: var(--text); }
+#pinInput:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pin-status { min-height: 1.4em; margin: 0; font-size: 13px; color: var(--warn, #e0b45a); }
+.pin-vergessen { align-self: flex-start; font-size: 13px; }
 .settings-section h3 { font-size: 14px; margin-bottom: 8px; }
 .settings-hint { font-size: 12.5px; color: var(--muted); margin-bottom: 10px; line-height: 1.5; }
 .settings-status { font-size: 12.5px; margin-top: 8px; min-height: 18px; }
@@ -700,6 +711,16 @@ thead.sr-only-head th { height: 0; padding-top: 0; padding-bottom: 0; border: 0;
 </style>
 </head>
 <body>
+<div id="pinSperre" class="pin-sperre" hidden>
+  <form id="pinForm" class="pin-box" novalidate>
+    <h1 class="pin-titel">Depot</h1>
+    <label for="pinInput" class="pin-label">PIN</label>
+    <input id="pinInput" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="8" aria-describedby="pinStatus">
+    <button type="submit" class="btn btn-primary" id="pinOk">Entsperren</button>
+    <p id="pinStatus" class="pin-status" role="status" aria-live="polite"></p>
+    <button type="button" class="lnk pin-vergessen" id="pinVergessen">PIN vergessen</button>
+  </form>
+</div>
 
 <header class="topbar" data-teil="Kopfzeile">
   <span class="brand">Depot</span>
@@ -886,7 +907,7 @@ thead.sr-only-head th { height: 0; padding-top: 0; padding-bottom: 0; border: 0;
   <div class="dialog-body">
     <div class="settings-section">
       <h3>Stand importieren</h3>
-      <p class="settings-hint">Das Hauptbuch ist <code>Depot.xlsx</code>. Die Importdatei erzeugt
+      <p class="settings-hint">Die Buchhaltung führt das Excel je Depot. Die Importdatei erzeugt
         <code>werkzeuge/export_excel.py</code>; die Mappe vorher in Excel öffnen und speichern. Vor dem Übernehmen
         zeigt die App eine Vorschau. Die Datei lässt sich auch auf das Fenster ziehen.</p>
       <div id="depotInfo"></div>
@@ -906,6 +927,20 @@ thead.sr-only-head th { height: 0; padding-top: 0; padding-bottom: 0; border: 0;
         <button class="btn btn-ghost" id="btnDisconnectSync" type="button">Trennen</button>
       </div>
       <div class="settings-status" id="syncSettingsStatus"></div>
+    </div>
+    <div class="settings-section">
+      <h3>PIN</h3>
+      <p class="settings-hint">Sichtschutz für dieses Gerät: Beim Öffnen und nach 5 Minuten im Hintergrund fragt die App
+        nach dem PIN. Die Daten im Browser werden dadurch nicht verschlüsselt. Gespeichert wird nur ein Hash.</p>
+      <p class="settings-status" id="pinInfo"></p>
+      <div class="form-field"><label for="cfg-pin1">Neuer PIN (4–8 Ziffern)</label><input type="password" id="cfg-pin1" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="new-password"></div>
+      <div class="form-field"><label for="cfg-pin2">PIN wiederholen</label><input type="password" id="cfg-pin2" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="new-password"></div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="btnPinSetzen" type="button">PIN festlegen</button>
+        <button class="btn btn-ghost" id="btnPinWeg" type="button">PIN entfernen</button>
+        <button class="btn btn-ghost" id="btnSperren" type="button">Jetzt sperren</button>
+      </div>
+      <div class="settings-status" id="pinSettingsStatus" role="status" aria-live="polite"></div>
     </div>
     <div class="settings-section">
       <h3>Sicherung</h3>
@@ -1029,7 +1064,7 @@ const JART = { kauf: 'Kauf', zukauf: 'Zukauf', verkauf: 'Verkauf', halten: 'Halt
 const JART_SCHNELL = ['halten', 'erwaegung', 'kriterium', 'notiz'];
 const ERGEBNIS = [['', 'offen'], ['umgesetzt', 'umgesetzt'], ['verworfen', 'verworfen'], ['aufgeschoben', 'aufgeschoben']];
 const MARKT_GRUPPEN = ['Index', 'Barometer', 'Währung', 'Zins', 'Rohstoff', 'Krypto'];
-const BUCHUNG_TYP = { kauf: 'Kauf', verkauf: 'Verkauf', abschreibung: 'Abschreibung' };
+const BUCHUNG_TYP = { kauf: 'Kauf', verkauf: 'Verkauf', abschreibung: 'Abschreibung', einlieferung: 'Einlieferung', titelumtausch: 'Titelumtausch' };
 const HEBEL_KLASSE = 'Strukturiertes Produkt';
 // Herkunft von Inhalten, die nicht der User geschrieben hat (Charakterisierung §2: KI-Erfassung getrennt)
 const HERKUNFT_LABEL = { ki: 'von KI erstellt', dokument: 'aus Dokument' };
@@ -3677,7 +3712,8 @@ function applyImport() {
     (d.transaktionen || []).filter(t => t.grund_excel).forEach(t => {
       const id = 'j-g-' + t.id;
       if (DATA.journal[id]) return;
-      DATA.journal[id] = { art: t.typ === 'kauf' ? 'kauf' : 'verkauf', datum: t.datum || '', ticker: t.ticker || '', these: '', text: t.grund_excel, herkunft: 'excel-grund', modified: nowISO() };
+      // nur Kauf und Verkauf sind Entscheide; Einlieferung, Titelumtausch usw. als Notiz
+      DATA.journal[id] = { art: t.typ === 'kauf' || t.typ === 'verkauf' ? t.typ : 'notiz', datum: t.datum || '', ticker: t.ticker || '', these: '', text: t.grund_excel, herkunft: 'excel-grund', modified: nowISO() };
     });
   }
   ensureVokabular();
@@ -4781,7 +4817,101 @@ function wireSyncTriggers() {
   setInterval(() => { if (syncConfig && document.visibilityState === 'visible') syncNow(); }, 60000);
 }
 
+// ---------- PIN-Sperre (D36) ----------
+const PIN_KEY = 'depot_pin_v1';          // { salt, hash, iter } – nie der PIN selbst
+const PIN_FEHL_KEY = 'depot_pin_fehl_v1'; // { n, bis }
+const PIN_WEG_KEY = 'depot_pin_weg_v1';   // Zeitpunkt, seit dem die App im Hintergrund ist
+const PIN_HINTERGRUND_MS = 5 * 60 * 1000;
+function pinDaten() { try { return JSON.parse(localStorage.getItem(PIN_KEY) || 'null'); } catch (e) { return null; } }
+const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function pinHash(pin, salt, iter) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+  return b64(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: unb64(salt), iterations: iter }, key, 256));
+}
+async function pinSetzen(pin) {
+  const salt = b64(crypto.getRandomValues(new Uint8Array(16)).buffer), iter = 150000;
+  localStorage.setItem(PIN_KEY, JSON.stringify({ salt, iter, hash: await pinHash(pin, salt, iter) }));
+}
+async function pinPruefen(pin) {
+  const d = pinDaten();
+  if (!d) return true;
+  const h = await pinHash(pin, d.salt, d.iter);
+  let diff = h.length ^ d.hash.length;
+  for (let i = 0; i < Math.min(h.length, d.hash.length); i++) diff |= h.charCodeAt(i) ^ d.hash.charCodeAt(i);
+  return diff === 0;
+}
+function pinFehl() { try { return JSON.parse(localStorage.getItem(PIN_FEHL_KEY) || '{"n":0,"bis":0}'); } catch (e) { return { n: 0, bis: 0 }; } }
+function zeigeSperre(weiter) {
+  document.body.classList.add('gesperrt');
+  const box = $('pinSperre'), inp = $('pinInput'), st = $('pinStatus');
+  box.hidden = false;
+  inp.value = '';
+  inp.focus();
+  const warte = () => {
+    const f = pinFehl(), rest = Math.ceil((f.bis - Date.now()) / 1000);
+    if (rest > 0) { st.textContent = `Zu viele Fehlversuche. Nochmals versuchen in ${rest} s.`; return true; }
+    return false;
+  };
+  warte();
+  $('pinForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    if (warte()) return;
+    const pin = inp.value.trim();
+    if (!/^\d{4,8}$/.test(pin)) { st.textContent = 'Der PIN hat 4 bis 8 Ziffern.'; inp.select(); return; }
+    $('pinOk').disabled = true;
+    const ok = await pinPruefen(pin);
+    $('pinOk').disabled = false;
+    if (!ok) {
+      const f = pinFehl(); f.n++;
+      if (f.n >= 5) f.bis = Date.now() + Math.min(15 * 60, 30 * 2 ** (f.n - 5)) * 1000;
+      localStorage.setItem(PIN_FEHL_KEY, JSON.stringify(f));
+      if (!warte()) st.textContent = 'PIN falsch.';
+      inp.value = ''; inp.focus();
+      return;
+    }
+    localStorage.removeItem(PIN_FEHL_KEY);
+    localStorage.removeItem(PIN_WEG_KEY);
+    box.hidden = true;
+    document.body.classList.remove('gesperrt');
+    weiter();
+  });
+  $('pinVergessen').addEventListener('click', () => {
+    if (!window.confirm('PIN vergessen: Alle Daten der App auf diesem Gerät werden gelöscht, auch die Sync-Einstellungen. Mit dem GitHub-Token lassen sie sich danach neu laden. Fortfahren?')) return;
+    Object.keys(localStorage).filter(k => k.startsWith('depot_')).forEach(k => localStorage.removeItem(k));
+    location.reload();
+  });
+}
+function wirePin() {
+  const info = () => { $('pinInfo').textContent = pinDaten() ? 'Auf diesem Gerät ist ein PIN gesetzt.' : 'Kein PIN gesetzt.'; $('btnPinWeg').disabled = !pinDaten(); $('btnSperren').disabled = !pinDaten(); };
+  info();
+  $('btnPinSetzen').addEventListener('click', async () => {
+    const a = $('cfg-pin1').value.trim(), b = $('cfg-pin2').value.trim(), st = $('pinSettingsStatus');
+    if (!window.crypto || !crypto.subtle) { st.textContent = 'Dieser Browser kann den PIN nicht sicher speichern (nur über https).'; return; }
+    if (!/^\d{4,8}$/.test(a)) { st.textContent = 'Der PIN hat 4 bis 8 Ziffern.'; $('cfg-pin1').focus(); return; }
+    if (a !== b) { st.textContent = 'Die beiden Eingaben stimmen nicht überein.'; $('cfg-pin2').focus(); return; }
+    await pinSetzen(a);
+    $('cfg-pin1').value = ''; $('cfg-pin2').value = '';
+    st.textContent = 'PIN festgelegt.'; info();
+  });
+  $('btnPinWeg').addEventListener('click', () => { localStorage.removeItem(PIN_KEY); $('pinSettingsStatus').textContent = 'PIN entfernt.'; info(); });
+  $('btnSperren').addEventListener('click', () => { saveLocal(); location.reload(); });
+  // Nach 5 Minuten im Hintergrund sperren; neu laden entfernt die angezeigten Daten aus dem Fenster
+  document.addEventListener('visibilitychange', () => {
+    if (!pinDaten()) return;
+    if (document.visibilityState === 'hidden') { saveLocal(); localStorage.setItem(PIN_WEG_KEY, String(Date.now())); return; }
+    const weg = +localStorage.getItem(PIN_WEG_KEY) || 0;
+    localStorage.removeItem(PIN_WEG_KEY);
+    if (weg && Date.now() - weg > PIN_HINTERGRUND_MS) location.reload();
+  });
+}
+
 function init() {
+  if (pinDaten()) { zeigeSperre(initApp); return; }
+  initApp();
+}
+
+function initApp() {
   loadLocal();
   loadLayout();
   try {
@@ -4800,6 +4930,7 @@ function init() {
   wireKnotenDialog();
   wireDialogs();
   wireSettings();
+  wirePin();
   wireKeyboard();
   wireNotizen();
   wireSyncTriggers();
