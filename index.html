@@ -612,6 +612,11 @@ code { font-size: 12.5px; background: var(--bg); border: 1px solid var(--line-2)
 .mrow .tip-trunc.tip-full { max-width: 100%; }
 .ov-sub { margin: 18px 0 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .tb tr.faded td { opacity: 0.5; }
+.tb tr.plan td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.tb tr.plan td { border-bottom: none; }
+.tb tr.plan-detail td { font-size: 12px; color: var(--text-2); padding-top: 0; white-space: normal !important; overflow: visible !important; }
+.tb tr.plan-detail td { box-shadow: inset 3px 0 0 var(--accent); }
+.plan-tag { font-size: 11px; color: var(--accent); margin-left: 4px; }
 .mrow .tip-trunc > .lnk { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; max-width: 100%; }
 .mrow { flex-wrap: nowrap; }
 .ki-tag { font-size: 10px; letter-spacing: 0.04em; color: var(--muted); }
@@ -1411,7 +1416,9 @@ function koAbstand(t) {
 // Hebelprodukt: strukturiertes Produkt mit Knock-out-Angaben oder einem Namen, der auf Hebel schliessen lässt
 // (Tracker-Zertifikate wie «Theme Trading» sind keine Hebelprodukte)
 const HEBEL_NAME = /mini.?future|turbo|knock.?out|\bko\b|warrant|optionsschein|faktor|hebel|leverage/i;
+const PRODUKTART = [['', '–'], ['aktie', 'Aktie'], ['etf', 'ETF'], ['fonds', 'Fonds'], ['hebel', 'Hebelprodukt (Mini-Future, Turbo …)'], ['anderes', 'Anderes']];
 function istHebel(t) {
+  if (t.produktart === 'hebel') return true;
   const strukt = positionenOf(t).some(p => p.anlageklasse === HEBEL_KLASSE) || t.anlageklasse === HEBEL_KLASSE;
   return strukt && (t.ko_schwelle != null || !!t.ko_basiswert || HEBEL_NAME.test(t.name || '') || positionenOf(t).some(p => HEBEL_NAME.test(p.name || '')));
 }
@@ -2704,6 +2711,7 @@ function titelBody(t) {
   if (!isImportBacked(t)) {
     html += `<div class="kf-grid">${kfText('Ticker / Kürzel', 'ticker', t.ticker)}${kfText('ISIN', 'isin', t.isin)}${kfText('Währung', 'waehrung', t.waehrung, { placeholder: 'z. B. USD' })}</div>`;
     html += kfText('Name', 'name', t.name);
+    html += `<div class="kf-grid">${kfMenu('Produktart', 'mProdukt', 'Produktart')}</div>`;
   }
   if (st === 'position') {
     html += `<div class="kf-grid">${kfMenu('Kategorie', 'mRolle', 'Kategorie')}</div>`;
@@ -2711,7 +2719,7 @@ function titelBody(t) {
   html += kurznotizField(t, 'Kurz: warum dieser Titel – erscheint in der Liste');
   html += kfText('These zu diesem Titel', 'warum', t.warum, { multiline: true, placeholder: 'In eigenen Worten: welche Entwicklung, warum dieser Titel' });
 
-  if (st !== 'watchlist' || hatExit(t)) {
+  if (st !== 'watchlist' || hatExit(t) || t.kauf_zeigen) {
     html += `<div class="field-group kf-sec" data-sec="exit"><div class="field-label">Exit-Kriterium${istKern(t) ? ' <span class="muted">(Kernbestand, freiwillig)</span>' : ''}</div>
       ${exitVonKi(t) ? `<div class="herkunft-box" id="exit-ki"><span><strong>Von KI vorgeschlagen</strong>${t.exit_quelle ? ' · ' + escapeHtml(t.exit_quelle) : ''}. Bearbeiten oder übernehmen entfernt die Markierung.</span>
         <button type="button" class="btn btn-sm" id="btnExitUebernehmen">als eigenes übernehmen</button></div>` : ''}
@@ -2725,12 +2733,19 @@ function titelBody(t) {
       <div class="kf-grid">${markKind(kfDate('Erreicht am', 'einstieg_erreicht', t.einstieg_erreicht, { describedby: 'einst-hint' }), 'einstieg_erreicht', 'date')}</div>
       <p class="kf-hint" id="einst-hint">Ein Datum hier zeigt den Titel unter «Gelegenheiten». Leeren, wenn erledigt.</p></div>`;
   }
+  // Kauf planen (D38): erscheint in der Übersicht unter «Bestand nach Thema», wenn angehakt
+  html += `<div class="field-group kf-sec" data-sec="kauf"><div class="field-label">${st === 'position' ? 'Zukauf planen' : 'Kauf planen'}</div>
+    <div class="kf-grid">${markKind(kfDate('Geplant am', 'kauf_datum', t.kauf_datum), 'kauf_datum', 'date')}${markKind(kfNum('Betrag CHF', 'kauf_betrag', t.kauf_betrag), 'kauf_betrag', 'num')}
+    ${markKind(kfNum('Limite (Kurs, optional)', 'kauf_limite', t.kauf_limite), 'kauf_limite', 'num')}</div>
+    <div class="kf kf-check"><input type="checkbox" id="kf-kauf_zeigen" data-field="kauf_zeigen" ${t.kauf_zeigen ? 'checked' : ''} aria-describedby="kauf-hint"><label for="kf-kauf_zeigen">In der Übersicht zeigen</label></div>
+    <p class="kf-hint" id="kauf-hint">Zeigt den geplanten Kauf in seiner Themengruppe, mit Datum, Betrag und Produktangaben. Nach dem Kauf und dem Import verschwindet er von selbst.</p></div>`;
   if (istHebel(t)) {
     const ka = koAbstand(t);
     html += `<div class="field-group kf-sec" data-sec="hebel"><div class="field-label">Hebelprodukt</div>
       <div class="kf-grid">${kfText('Basiswert', 'ko_basiswert', t.ko_basiswert)}${kfMenu('Richtung', 'mKoRicht', 'Long oder Short')}
-      ${markKind(kfNum('Knock-out-Schwelle', 'ko_schwelle', t.ko_schwelle), 'ko_schwelle', 'num')}${markKind(kfNum('Kurs Basiswert', 'ko_basis', t.ko_basis), 'ko_basis', 'num')}
-      ${markKind(kfDate('Stand vom', 'ko_datum', t.ko_datum), 'ko_datum', 'date')}</div>
+      ${markKind(kfNum('Knock-out / Stop-Loss', 'ko_schwelle', t.ko_schwelle), 'ko_schwelle', 'num')}${markKind(kfNum('Finanzierungslevel', 'ko_finanzierung', t.ko_finanzierung), 'ko_finanzierung', 'num')}
+      ${markKind(kfNum('Hebel', 'ko_hebel', t.ko_hebel), 'ko_hebel', 'num')}${kfText('Emittent', 'ko_emittent', t.ko_emittent)}
+      ${markKind(kfNum('Kurs Basiswert', 'ko_basis', t.ko_basis), 'ko_basis', 'num')}${markKind(kfDate('Stand vom', 'ko_datum', t.ko_datum), 'ko_datum', 'date')}</div>
       <p class="kf-hint">${ka == null ? 'Schwelle und Kurs des Basiswerts eintragen, dann erscheint der Abstand zum Knock-out.' : `Abstand zum Knock-out: <span class="${ka < 0.1 ? 'warn-t' : ''}">${fmtPct(ka, 1, false)}</span>`}</p></div>`;
   }
 
@@ -2789,6 +2804,8 @@ function wireTitelBody(host, t) {
   });
   // Hinweis zu den Schwellen sofort nachführen, auch wenn der Fokus im nächsten Feld bleibt
   ['kf-exit_unter', 'kf-exit_ueber'].forEach(fid => { const el = $(fid); if (el) el.addEventListener('change', () => setTimeout(() => { const h = $('exit-hint'), cur = Store.get('titel', id); if (h && cur) h.innerHTML = exitHinweis(cur); }, 0)); });
+  if ($('mProdukt')) menuField('titel', id, 'mProdukt', PRODUKTART, t.produktart || '', 'produktart', 'Produktart',
+    () => { patch('titel', id, { produktart: $('mProdukt').dataset.value }); renderKartei({ focus: '#mProdukt' }); });
   if ($('mRolle')) menuField('titel', id, 'mRolle', ROLLEN, titelRolle(t) || 'taktisch', 'rolle_eigen', 'Kategorie',
     () => { patch('titel', id, { rolle_eigen: $('mRolle').dataset.value }); renderKartei({ focus: '#mRolle' }); });
   if ($('mKoRicht')) menuField('titel', id, 'mKoRicht', [['long', 'Long'], ['short', 'Short']], t.ko_richtung || 'long', 'ko_richtung', 'Long oder Short');
@@ -3355,13 +3372,20 @@ function renderOverview() {
     ...exitHit.map(x => ovLink('titel', x.t.id, `${titelLabel(x.t)} · Kurs an der Exit-Schwelle`)),
   ];
 
+  // Geplante Käufe (D38): Watchlist-Titel mit «In der Übersicht zeigen»; zählen nicht in Summen und Anteile
+  const imBestand = new Set(posAll.map(x => x.t.id));
+  const geplant = Store.list('titel').filter(t => t.kauf_zeigen && !imBestand.has(t.id) && (ov.depot === 'alle' || !t.kauf_depot || t.kauf_depot === ov.depot))
+    .map(t => ({ t, pos: [], wert: 0, einstand: 0, plan: true }));
+  [...posAll.filter(x => x.t.kauf_zeigen), ...geplant].filter(x => x.t.kauf_datum && x.t.kauf_datum <= heute)
+    .forEach(x => zuPruefen.push(ovLink('titel', x.t.id, `${titelLabel(x.t)} · ${x.plan ? 'Kauf' : 'Zukauf'} geplant ${formatDate(x.t.kauf_datum)}`)));
+
   // Bestand nach Thema (D07): Mehrfachnennung, Summen sind Obergrenzen
   const gruppen = new Map();
-  posAll.forEach(x => {
+  [...posAll, ...geplant].forEach(x => {
     const th = themenOf(x.t).length ? themenOf(x.t) : ['Ohne Thema'];
     th.forEach(k => { if (!gruppen.has(k)) gruppen.set(k, []); gruppen.get(k).push(x); });
   });
-  const gl = Array.from(gruppen.entries()).map(([k, arr]) => ({ k, arr, sum: arr.reduce((s, x) => s + x.wert, 0) }))
+  const gl = Array.from(gruppen.entries()).map(([k, arr]) => ({ k, arr, sum: arr.reduce((s, x) => s + x.wert, 0), n: arr.filter(x => !x.plan).length }))
     .sort((a, b) => (a.k === 'Ohne Thema') - (b.k === 'Ohne Thema') || b.sum - a.sum);
   const multi = depots.length > 1;
   // Mehrere Depots (D33): eine Zeile pro Titel; liegt er in mehreren Depots, steht unter dem Total der Wert je Depot,
@@ -3370,12 +3394,43 @@ function renderOverview() {
   const depotZelle = x => { const dw = depWerte(x); return dw.length > 1 ? `<div class="dlines"><div class="muted">alle</div>${dw.map(([d]) => `<div>${depotChip(d)}</div>`).join('')}</div>` : depotChip(dw[0][0]); };
   const wertZelle = x => { const dw = depWerte(x); return dw.length > 1 ? `<div class="dlines"><div>${fmtCHF(x.wert)}</div>${dw.map(([d, v]) => `<div class="muted">${fmtCHF(v)}<span class="sr-only"> in ${escapeHtml(depotLabel(d))}</span></div>`).join('')}</div>` : fmtCHF(x.wert); };
   const mobil = istMobil();
+  const datumKurz = d => d ? (mobil ? formatDateKurz(d) : formatDate(d)) : '';
+  const planCells = x => {
+    const d = x.t.kauf_datum, faell = d && d <= heute;
+    return {
+      titel: `${ovLink('titel', x.t.id, titelLabel(x.t))} <span class="plan-tag">geplant</span><span class="sr-only">, ${escapeHtml(x.t.name || '')}</span>`,
+      rolle: '<span class="muted">Kauf geplant</span>', depot: x.t.kauf_depot ? depotChip(x.t.kauf_depot) : '',
+      wert: x.t.kauf_betrag != null ? `<span class="muted">${fmtCHF(x.t.kauf_betrag)}</span><span class="sr-only"> geplant</span>` : '<span class="muted">–</span>',
+      anteil: '', seit: '',
+      exit: hatExit(x.t) ? escapeHtml(x.t.exit_text || `Kurs ${exitKurzText(x.t)}`) : '<span class="warn-t">fehlt</span>',
+      pr: `<span class="${faell ? 'warn-t' : ''}">Kauf ${escapeHtml(datumKurz(d)) || '–'}</span>`,
+    };
+  };
+  // Produktangaben in einer Zeile: Art, bei Hebelprodukten Richtung, Basiswert, Knock-out mit Abstand, Hebel, Emittent
+  const produktZeile = t => {
+    const teile = [];
+    if (istHebel(t)) {
+      const ka = koAbstand(t);
+      const art = (HEBEL_NAME.exec(t.name || '') || ['Hebelprodukt'])[0];
+      teile.push([art.charAt(0).toUpperCase() + art.slice(1), t.ko_richtung === 'short' ? 'Short' : 'Long', t.ko_basiswert ? 'auf ' + t.ko_basiswert : ''].filter(Boolean).join(' '));
+      if (t.ko_schwelle != null) teile.push(`KO ${fmtNum(t.ko_schwelle, t.ko_schwelle % 1 ? 2 : 0)}${ka != null ? ` (${fmtPct(ka, 1, false)} Abstand)` : ''}`);
+      if (t.ko_finanzierung != null) teile.push(`Finanzierung ${fmtNum(t.ko_finanzierung, t.ko_finanzierung % 1 ? 2 : 0)}`);
+      if (t.ko_hebel != null) teile.push(`Hebel ${fmtNum(t.ko_hebel, t.ko_hebel % 1 ? 1 : 0)}`);
+      if (t.ko_emittent) teile.push(t.ko_emittent);
+    } else if (t.produktart) teile.push((PRODUKTART.find(p => p[0] === t.produktart) || ['', ''])[1]);
+    if (t.isin) teile.push(t.isin);
+    if (t.waehrung) teile.push(t.waehrung);
+    if (t.kauf_limite != null) teile.push(`Limite ${fmtNum(t.kauf_limite, t.kauf_limite % 1 ? 2 : 0)}`);
+    return teile.filter(Boolean).join(' · ');
+  };
   const zeileCells = x => {
+    if (x.plan) return planCells(x);
     const sk = x.einstand > 0 ? x.wert / x.einstand - 1 : null;
     const exit = hatExit(x.t) ? escapeHtml(x.t.exit_text || `Kurs ${exitKurzText(x.t)}`)
       : istKern(x.t) ? '<span class="muted">Kern, keines</span>' : istErinnerung(x.t) ? '<span class="muted">Erinnerung</span>' : '<span class="warn-t">fehlt</span>';
     const datum = x.t.naechste_pruefung ? (mobil ? formatDateKurz(x.t.naechste_pruefung) : formatDate(x.t.naechste_pruefung)) : '';
-    const pr = pruefungFaellig(x.t) ? '<span class="warn-t">fällig</span>' : exitErreicht(x.t) ? '<span class="warn-t">Schwelle</span>' : escapeHtml(datum);
+    const pr = x.t.kauf_zeigen ? `<span class="${x.t.kauf_datum && x.t.kauf_datum <= heute ? 'warn-t' : ''}">Zukauf ${escapeHtml(datumKurz(x.t.kauf_datum)) || '–'}</span>`
+      : pruefungFaellig(x.t) ? '<span class="warn-t">fällig</span>' : exitErreicht(x.t) ? '<span class="warn-t">Schwelle</span>' : escapeHtml(datum);
     const punkte = mobil && multi ? ' ' + Array.from(new Set(x.pos.map(p => p.depot))).sort().map(d => `<span class="dpunkt" style="--dc:${depotFarbe(d)}" title="${escapeHtml(depotLabel(d))}"></span><span class="sr-only"> ${escapeHtml(depotLabel(d))}</span>`).join('') : '';
     return {
       titel: `${ovLink('titel', x.t.id, titelLabel(x.t))}${punkte}<span class="sr-only">, ${escapeHtml(x.t.name || '')}</span>`,
@@ -3392,7 +3447,15 @@ function renderOverview() {
     ? [['titel', 'Titel', '34%', ''], ['wert', 'Wert CHF', '25%', 'r num'], ['seit', 'seit Kauf', '19%', 'r num'], ['pr', 'Prüfung', '22%', 'num pr']]
     : [['titel', 'Titel', '11%', ''], ['rolle', 'Rolle', '11%', ''], ...(multi ? [['depot', 'Depot', '7%', '']] : []), ['wert', 'Wert CHF', '11%', 'r num'],
        ['anteil', 'Anteil', '8%', 'r num'], ['seit', 'seit Kauf', '9%', 'r num'], ['exit', 'Exit-Kriterium', '', 'ex'], ['pr', 'Prüfung', '11%', 'num']];
-  const row = x => { const c = zeileCells(x); return `<tr${istErinnerung(x.t) ? ' class="faded"' : ''}>${spalten.map(([k, , , cls]) => `<td class="${cls}">${c[k]}</td>`).join('')}</tr>`; };
+  const row = x => {
+    const c = zeileCells(x), cls = x.plan ? 'plan' : istErinnerung(x.t) ? 'faded' : '';
+    let h = `<tr${cls ? ` class="${cls}"` : ''}>${spalten.map(([k, , , kc]) => `<td class="${kc}">${c[k]}</td>`).join('')}</tr>`;
+    if (x.plan || x.t.kauf_zeigen) {
+      const det = [x.plan ? '' : `Zukauf${x.t.kauf_betrag != null ? ' CHF ' + fmtCHF(x.t.kauf_betrag) : ''}`, produktZeile(x.t)].filter(Boolean).join(' · ');
+      if (det) h += `<tr class="plan-detail"><td colspan="${spalten.length}">${escapeHtml(det)}</td></tr>`;
+    }
+    return h;
+  };
   const head = `<tr>${spalten.map(([, l, , cls]) => `<th scope="col" class="${cls.includes('r') ? 'r' : ''}">${l}</th>`).join('')}</tr>`;
   const cols = `<colgroup>${spalten.map(([, , w]) => `<col${w ? ` style="width:${w}"` : ''}>`).join('')}</colgroup>`;
   // Gruppenzeile: Name über die Spalten vor «Wert», Summe unter «Wert», Anteil daneben
@@ -3400,10 +3463,10 @@ function renderOverview() {
   const vorW = spalten.slice(0, iw).reduce((a, x) => a + parseFloat(x[2]), 0);
   const gsTpl = mobil ? `${vorW}% ${spalten[iw][2]} 1fr` : `${vorW}% ${spalten[iw][2]} ${spalten[iw + 1][2]} 1fr`;
   // Handy: Gruppenname auf eigener Zeile, Summe darunter bündig unter «Wert»
-  const groupsHtml = gl.map(({ k, arr, sum }, gi) => `<details class="grp" data-grp="${escapeHtml(k)}" ${ov.zu[k] ? '' : 'open'}>
-      <summary style="--gs:${gsTpl}"><span class="gs-name"><span class="grp-name">${escapeHtml(k)}</span> <span class="muted">${arr.length}</span></span>
+  const groupsHtml = gl.map(({ k, arr, sum, n }, gi) => `<details class="grp" data-grp="${escapeHtml(k)}" ${ov.zu[k] ? '' : 'open'}>
+      <summary style="--gs:${gsTpl}"><span class="gs-name"><span class="grp-name">${escapeHtml(k)}</span> <span class="muted">${n}${arr.length > n ? ` + ${arr.length - n} geplant` : ''}</span></span>
         <span class="gs-wert num">${fmtCHF(sum)}</span><span class="gs-ant num muted">${fmtPct(g.brutto ? sum / g.brutto : null, 1, false)}</span><span class="gs-rest"></span></summary>
-      <div class="tb-wrap"><table class="tb tb-fix"><caption class="sr-only">${escapeHtml(k)}</caption>${cols}<thead class="sr-only-head">${head}</thead><tbody>${arr.slice().sort((a, b) => b.wert - a.wert).map(row).join('')}</tbody></table></div>
+      <div class="tb-wrap"><table class="tb tb-fix"><caption class="sr-only">${escapeHtml(k)}</caption>${cols}<thead class="sr-only-head">${head}</thead><tbody>${arr.slice().sort((a, b) => (a.plan - b.plan) || b.wert - a.wert).map(row).join('')}</tbody></table></div>
     </details>`).join('');
 
 
@@ -3660,6 +3723,14 @@ function applyImport() {
   const { migration, format, version, ...rest } = d;
   DATA.staende['stand-' + d.depot] = { ...rest, verlauf, migriert: (prev && prev.migriert) || (plan.migrate ? heute : ''), modified: nowISO() };
   IDX = null;
+
+  // Geplanten Kauf erledigen (D38): neuer Kauf desselben Tickers ab 14 Tagen vor dem geplanten Datum
+  const prevIds = new Set(prev ? (prev.transaktionen || []).map(t => t.id) : []);
+  Store.list('titel').filter(t => t.kauf_zeigen).forEach(t => {
+    const ab = t.kauf_datum ? addDaysISO(t.kauf_datum, -14) : '0000';
+    const tx = (d.transaktionen || []).find(b => b.typ === 'kauf' && !prevIds.has(b.id) && normalize(b.ticker) === normalize(t.ticker) && (b.datum || '') >= ab);
+    if (tx) DATA.titel[t.id] = { ...DATA.titel[t.id], kauf_zeigen: false, kauf_erledigt: tx.datum, modified: nowISO() };
+  });
 
   // Titel anlegen oder Stammdaten nachführen
   let neu = 0;
