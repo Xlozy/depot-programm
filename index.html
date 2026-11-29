@@ -548,8 +548,21 @@ body.gesperrt > :not(#pinSperre) { display: none !important; }
 
 /* ---------- Schmale Bildschirme ---------- */
 @media (max-width: 860px) {
-  .topbar { gap: 10px; flex-wrap: wrap; }
-  .search { width: auto; flex: 1 1 160px; order: 3; }
+  /* Kopf kompakt (D45): Zeile 1 Suche und Knöpfe, Zeile 2 Bereiche; Name nur für Screenreader */
+  .topbar { gap: 6px 4px; flex-wrap: wrap; padding: 6px 10px; padding-top: calc(6px + env(safe-area-inset-top)); min-height: 0; }
+  .topbar .brand { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+  .topbar-spacer { display: none; }
+  .search { width: auto; flex: 1 1 120px; order: 0; margin-right: 4px; }
+  .search input { height: 32px; }
+  .topbar .areas { order: 5; flex-basis: 100%; overflow-x: auto; scrollbar-width: none; justify-content: space-between; }
+  .topbar .areas button { padding: 5px 9px; white-space: nowrap; }
+  .list-head { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 12px 6px; }
+  .list-head-row { display: contents; }
+  .list-head .list-title { font-size: 15px; }
+  .list-head .grow { display: none; }
+  #listSort { order: 4; }
+  #btnPlus { order: 5; margin-left: auto; width: 30px; height: 30px; }
+  #filterRow > * { order: 3; }
   .kbd-hint { display: none; }
   .resizer, .collapse-btn { display: none !important; }
   .only-narrow { display: inline-flex !important; }
@@ -562,6 +575,9 @@ body.gesperrt > :not(#pinSperre) { display: none !important; }
     display: flex; position: fixed; inset: 0; z-index: 40; width: auto !important;
     padding-top: env(safe-area-inset-top);
   }
+  /* Höhe folgt dem sichtbaren Bereich (Tastatur, Browserleisten), Scrollen bleibt in der Kartei */
+  body.kartei-open #colKartei, body.knoten-open #colKnoten { bottom: auto; height: 100vh; height: 100dvh; overscroll-behavior: contain; }
+  html, body { overscroll-behavior: none; }
   #colListe { min-width: 0; }
   dialog { width: 100vw; max-height: 100vh; height: 100%; border-radius: 0; }
   .notiz-panel { left: 16px; right: 16px; width: auto; }
@@ -725,7 +741,7 @@ table.tb-fix { table-layout: fixed; }
 thead.sr-only-head th { height: 0; padding-top: 0; padding-bottom: 0; border: 0; font-size: 0; line-height: 0; overflow: hidden; }
 .field-group > .kf-hint, .kf-sec > .kf-hint { margin: 6px 0 4px; }
 
-.grp-head { position: sticky; top: -14px; z-index: 2; background: var(--kartei); }
+.grp-head { position: sticky; top: 0; z-index: 2; background: var(--kartei); }
 .grp-head .tb th { border-bottom: 1px solid var(--line-2); }
 .grp-head .tb-wrap { padding: 0 8px; }
 .herkunft-box { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 0 0 14px; padding: 8px 12px; border: 1px solid var(--line-2); border-left: 3px solid var(--diamond); border-radius: 4px; background: var(--raised); font-size: 13px; color: var(--text-2); }
@@ -3415,6 +3431,18 @@ function attachDeleteButton(btn, type, id, onDeleted) {
 const DEPOT_FARBEN = ['#7aa7ff', '#e3b25c', '#77c48c', '#c792ea', '#ef8f8f'];
 function depotFarbe(d) { const all = depotsAll().slice().sort(); const i = all.indexOf(d); return DEPOT_FARBEN[(i < 0 ? 0 : i) % DEPOT_FARBEN.length]; }
 function depotChip(d) { return `<span class="dchip" style="--dc:${depotFarbe(d)}"><span class="dpunkt" aria-hidden="true"></span>${escapeHtml(d)}</span>`; }
+// iOS verschiebt beim Öffnen der Tastatur das ganze Dokument; die App scrollt nur in ihren Spalten.
+// Bleibt die Verschiebung nach dem Schliessen stehen, sieht man eine leere Fläche und kommt nicht mehr nach oben (D45).
+function dokumentScrollZurueck() {
+  const a = document.activeElement;
+  if (a && a.matches('input, textarea, select, [contenteditable="true"]')) return;
+  if (window.scrollY || window.scrollX || document.scrollingElement.scrollTop) window.scrollTo(0, 0);
+}
+let dokScrollT = null;
+const dokScrollBald = () => { clearTimeout(dokScrollT); dokScrollT = setTimeout(dokumentScrollZurueck, 120); };
+document.addEventListener('focusout', dokScrollBald);
+window.addEventListener('scroll', dokScrollBald, { passive: true });
+if (window.visualViewport) window.visualViewport.addEventListener('resize', dokScrollBald);
 function istMobil() { return window.matchMedia('(max-width: 860px)').matches; }
 function formatDateKurz(iso) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso || ''); return m ? `${m[3]}.${m[2]}.${m[1].slice(2)}` : ''; }
 function ovDepots() { const all = depotsAll(); return ov.depot === 'alle' || !all.includes(ov.depot) ? all : [ov.depot]; }
@@ -3586,14 +3614,16 @@ function renderOverview() {
   };
   // [Schlüssel, Überschrift, Breite, Klasse]
   const spalten = mobil
-    ? [['titel', 'Titel', '34%', 'ov-t'], ['wert', 'Wert CHF', '25%', 'r num'], ['seit', 'seit Kauf', '19%', 'r num'], ['pr', 'Prüfung', '22%', 'num pr']]
+    ? [['titel', 'Titel', '44%', 'ov-t'], ['wert', 'Wert CHF', '30%', 'r num'], ['seit', 'seit Kauf', '26%', 'r num']]
     : [['titel', 'Titel', '11%', 'ov-t'], ['rolle', 'Rolle', '11%', ''], ...(multi ? [['depot', 'Depot', '7%', '']] : []), ['wert', 'Wert CHF', '11%', 'r num'],
        ['anteil', 'Anteil', '8%', 'r num'], ['seit', 'seit Kauf', '9%', 'r num'], ['exit', 'Exit-Kriterium', '', 'ex'], ['pr', 'Prüfung', '11%', 'num']];
   const row = x => {
     const c = zeileCells(x), cls = x.plan || x.t.kauf_zeigen ? 'plan' : istErinnerung(x.t) ? 'faded' : '';
     let h = `<tr${cls ? ` class="${cls}"` : ''}>${spalten.map(([k, , , kc]) => `<td class="${kc}">${c[k]}</td>`).join('')}</tr>`;
     if (x.plan || x.t.kauf_zeigen) {
-      const det = [x.plan ? '' : [bewegungLabel(x.t), x.t.kauf_menge != null ? fmtNum(x.t.kauf_menge, x.t.kauf_menge % 1 ? 4 : 0) + ' Stk.' : '', x.t.kauf_betrag != null ? 'CHF ' + fmtCHF(x.t.kauf_betrag) : ''].filter(Boolean).join(' '), produktZeile(x.t)].filter(Boolean).join(' · ');
+      // Handy ohne Spalte Prüfung: Art und Datum in die Detailzeile
+      const art = x.plan ? (mobil ? `Kauf ${datumKurz(x.t.kauf_datum) || ''}`.trim() : '') : `${bewegungLabel(x.t)}${mobil && x.t.kauf_datum ? ' ' + datumKurz(x.t.kauf_datum) : ''}`;
+      const det = [!art ? '' : [art, x.t.kauf_menge != null ? fmtNum(x.t.kauf_menge, x.t.kauf_menge % 1 ? 4 : 0) + ' Stk.' : '', x.t.kauf_betrag != null ? 'CHF ' + fmtCHF(x.t.kauf_betrag) : ''].filter(Boolean).join(' '), produktZeile(x.t)].filter(Boolean).join(' · ');
       if (det) h += `<tr class="plan-detail"><td colspan="${spalten.length}">${escapeHtml(det)}</td></tr>`;
     }
     return h;
