@@ -580,6 +580,7 @@ code { font-size: 12.5px; background: var(--bg); border: 1px solid var(--line-2)
 .ov-k .val { font-size: 20px; font-weight: 600; }
 .dchip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-2); white-space: nowrap; }
 .dchip + .dchip { margin-left: 8px; }
+.rel-deps { display: inline-flex; margin-left: 8px; vertical-align: middle; }
 .tb td .dchip { display: flex; margin-left: 0; }
 .dlines > div { line-height: 20px; white-space: nowrap; }
 .tb th[scope="row"] { font-weight: 400; color: var(--text); text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
@@ -619,6 +620,9 @@ code { font-size: 12.5px; background: var(--bg); border: 1px solid var(--line-2)
 .plan-tag { font-size: 11px; color: var(--accent); margin-left: 4px; }
 .mrow .tip-trunc > .lnk { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; max-width: 100%; }
 .mrow { flex-wrap: nowrap; }
+.tip-layer { position: fixed; z-index: 1001; max-width: min(360px, calc(100vw - 16px)); padding: 4px 8px; border: 1px solid var(--line-2); border-radius: 4px;
+  background: var(--raised); color: var(--text); font-size: 12px; line-height: 1.4; box-shadow: 0 2px 8px rgba(0,0,0,.35); pointer-events: auto; }
+.tip-layer[hidden] { display: none; }
 .ki-tag { font-size: 10px; letter-spacing: 0.04em; color: var(--muted); }
 .mrow .grow { flex: 1; }
 .wl-row { padding: 3px 0; }
@@ -660,6 +664,18 @@ table.tb { border-collapse: collapse; width: 100%; font-size: 13.5px; }
 .kt-static { border: 0; padding-left: 0; margin-left: 0; }
 .kt-static:hover { border-color: transparent; }
 .kt-sub { display: block; font-size: 14px; font-weight: 400; color: var(--text-2); margin-top: 2px; }
+.ks { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 14px; }
+.ks-head { font-size: 15px; font-weight: 650; color: var(--text); margin: 0 0 10px; letter-spacing: 0; text-transform: none; }
+.ks-zusatz { font-size: 12px; font-weight: 400; color: var(--muted); margin-left: 6px; }
+details.ks-klapp > summary { cursor: pointer; list-style: none; }
+details.ks-klapp > summary::-webkit-details-marker { display: none; }
+details.ks-klapp > summary::before { content: "+"; display: inline-block; width: 16px; color: var(--muted); }
+details.ks-klapp[open] > summary::before { content: "−"; }
+details.ks-klapp:not([open]) > summary { color: var(--text-2); font-weight: 500; margin-bottom: 0; }
+.kz-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tb-kompakt td, .tb-kompakt th { padding-left: 6px; padding-right: 6px; }
+.ks[data-ks="verlauf"] .btn-row { margin-bottom: 10px; }
+.ks[data-ks="verlauf"] .field-group { margin-top: 16px; }
 .kz-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px 18px; padding: 10px 0 14px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-bottom: 14px; }
 .kz .lbl { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
 .kz .val { font-variant-numeric: tabular-nums; }
@@ -1053,7 +1069,6 @@ let knotenSort = 'az';
 // Filter je Bereich
 let fTitelStatus = 'position';     // position | watchlist | verkauft | alle
 let fTitelRolle = '';
-let fTitelDepot = '';
 let fOhneExit = false;
 let fTheseStatus = 'offen';        // offen (aktiv + beobachtet) | aktiv | beobachtet | aufgegeben | alle
 let fOhneBegruendung = false;
@@ -1378,9 +1393,17 @@ function titelSeitKauf(t, depot) {
   const e = titelEinstand(t, depot);
   return e > 0 ? titelWert(t, depot) / e - 1 : null;
 }
-function titelKurs(t) { const p = positionenOf(t)[0]; return p ? p.kurs : null; }
+// Mehrere Depots (D39): Kurs aus dem neuesten Stand; bei widersprüchlicher Kategorie die strengere
+function neuestePosition(t) { return positionenOf(t).slice().sort((a, b) => (b.stichtag || '').localeCompare(a.stichtag || ''))[0]; }
+function titelKurs(t) { const p = neuestePosition(t); return p ? p.kurs : null; }
+const ROLLE_STRENGE = ['spekulativ', 'taktisch', 'kernbestand'];
+function excelRollen(t) { return Array.from(new Set(positionenOf(t).map(p => p.rolle).filter(Boolean))); }
 // Kategorie gehört der App (D27); die Rolle aus dem Excel dient nur als Anfangswert
-function excelRolle(t) { const p = positionenOf(t)[0]; return (p && p.rolle) || t.rolle || ''; }
+function excelRolle(t) {
+  const r = excelRollen(t);
+  if (!r.length) return t.rolle || '';
+  return r.slice().sort((a, b) => (ROLLE_STRENGE.indexOf(a) + 1 || 9) - (ROLLE_STRENGE.indexOf(b) + 1 || 9))[0];
+}
 function titelRolle(t) { return t.rolle_eigen || excelRolle(t); }
 function istKern(t) { return titelRolle(t) === 'kernbestand'; }
 // Zwei Kursschwellen: unter (Verlust begrenzen) und über (Ziel). Ältere Einträge mit exit_kurs/exit_richtung gelten weiter.
@@ -1585,18 +1608,30 @@ function areaItems(area) {
   if (area === 'journal') return journalItems();
   return Store.list(TAB_TYPE[area]);
 }
+// Gemeinsame Depotwahl für Übersicht, Titel und Journal (D40). Titel ohne Depot (Watchlist) bleiben sichtbar.
+function depotGewaehlt() { const all = depotsAll(); return all.length > 1 && all.includes(ov.depot) ? ov.depot : ''; }
+function imDepot(t, d) {
+  if (positionenOf(t).length) return positionenOf(t, d).length > 0;   // gehalten: nur wo er liegt
+  const tx = (t.ticker && idx().txByTicker.get(t.ticker)) || [];
+  if (tx.length) return tx.some(b => b.depot === d);                  // ganz verkauft: wo gebucht wurde
+  return true;                                                        // Watchlist: in jeder Ansicht
+}
 function typeOfItem(area, it) { return area === 'journal' && it.typ ? 'buchung' : TAB_TYPE[area]; }
 
 function applyAreaFilters(area, items) {
   if (area === 'titel') {
     if (fTitelStatus !== 'alle') items = items.filter(t => titelStatus(t) === fTitelStatus);
     if (fTitelRolle) items = items.filter(t => titelRolle(t) === fTitelRolle);
-    if (fTitelDepot) items = items.filter(t => positionenOf(t, fTitelDepot).length);
+    if (depotGewaehlt()) items = items.filter(t => imDepot(t, depotGewaehlt()));
     if (fOhneExit) items = items.filter(t => titelStatus(t) === 'position' && exitOffen(t));
   }
   if (area === 'thesen') {
     if (fTheseStatus === 'offen') items = items.filter(t => (t.status || 'aktiv') !== 'aufgegeben');
     else if (fTheseStatus !== 'alle') items = items.filter(t => (t.status || 'aktiv') === fTheseStatus);
+  }
+  if (area === 'journal' && depotGewaehlt()) {
+    const d = depotGewaehlt();
+    items = items.filter(it => it.typ ? it.depot === d : (!it.ticker || (() => { const t = titelByTicker(it.ticker); return !t || imDepot(t, d); })()));
   }
   if (area === 'journal' && fOhneBegruendung) items = items.filter(it => it.typ && begruendungFehlt(it));
   if (area === 'journal' && fLehren) items = items.filter(it => !it.typ && it.art === 'lehre');
@@ -1620,7 +1655,7 @@ function filteredItems(area) {
   return items;
 }
 function hasActiveFilter() {
-  return getSearchWords().length || selectedKnoten.size || fTitelRolle || fTitelDepot || fOhneExit || fOhneBegruendung || fLehren
+  return getSearchWords().length || selectedKnoten.size || fTitelRolle || depotGewaehlt() || fOhneExit || fOhneBegruendung || fLehren
     || (currentView === 'titel' && fTitelStatus !== 'position') || (currentView === 'thesen' && fTheseStatus !== 'offen');
 }
 function announceCount() {
@@ -1939,15 +1974,17 @@ function renderListHead() {
   const row = $('filterRow');
   row.innerHTML = '<span id="activeKnoten" style="display:contents"></span>';
   const rerender = () => { renderKnoten(); renderListe(); announceCount(); };
+  if ((area === 'titel' || area === 'journal') && depotsAll().length > 1) {
+    row.insertAdjacentHTML('beforeend', menuSelectHtml('fDepot', 'Depot'));
+    setupMenuSelect('fDepot', [['alle', 'Alle Depots'], ...depotsAll().map(d => [d, depotLabel(d)])], depotGewaehlt() || 'alle',
+      v => { ov.depot = v; saveOv(); rerender(); }, 'Depot');
+  }
   if (area === 'titel') {
     row.insertAdjacentHTML('beforeend', menuSelectHtml('fStatus', 'Status') + menuSelectHtml('fRolle', 'Rolle')
-      + (depotsAll().length > 1 ? menuSelectHtml('fDepot', 'Depot') : '')
       + `<button type="button" class="toggle" id="fOhneExit" aria-pressed="${fOhneExit}">Exit offen</button>`);
     setupMenuSelect('fStatus', [['position', 'Positionen'], ['watchlist', 'Watchlist'], ['verkauft', 'Verkauft'], ['alle', 'Alle Titel']], fTitelStatus,
       v => { fTitelStatus = v; rerender(); }, 'Status');
     setupMenuSelect('fRolle', [['', 'Alle Rollen'], ...ROLLEN], fTitelRolle, v => { fTitelRolle = v; rerender(); }, 'Rolle');
-    if ($('fDepot')) setupMenuSelect('fDepot', [['', 'Alle Depots'], ...depotsAll().map(d => [d, depotLabel(d)])], fTitelDepot,
-      v => { fTitelDepot = v; rerender(); }, 'Depot');
     $('fOhneExit').addEventListener('click', () => {
       fOhneExit = !fOhneExit;
       $('fOhneExit').setAttribute('aria-pressed', String(fOhneExit));
@@ -2493,7 +2530,7 @@ function relEditor(key, label, rows, o) {
           ? `<a class="rel-link" href="${escapeHtml(r.href)}"><span class="sr-only">Mail an </span>${escapeHtml(r.label)} <span aria-hidden="true">✉</span></a>`
           : r.href
           ? `<a class="rel-link" href="${escapeHtml(r.href)}" target="_blank" rel="noopener">${escapeHtml(r.label)}<span class="sr-only"> (neues Fenster)</span> ↗</a>`
-          : `<button type="button" class="rel-link" data-ref-type="${r.type}" data-ref-id="${escapeHtml(r.id)}">${r.own ? '<span class="rel-own-mark" aria-hidden="true">◆</span>' : ''}${escapeHtml(r.label)}${r.sub ? `<span class="rel-sub">${escapeHtml(r.sub)}</span>` : ''}${r.own ? '<span class="sr-only">, eigenes Projekt</span>' : ''}</button>`}
+          : `<button type="button" class="rel-link" data-ref-type="${r.type}" data-ref-id="${escapeHtml(r.id)}">${r.own ? '<span class="rel-own-mark" aria-hidden="true">◆</span>' : ''}${escapeHtml(r.label)}${r.depHtml || ''}${r.sub ? `<span class="rel-sub">${escapeHtml(r.sub)}</span>` : ''}${r.own ? '<span class="sr-only">, eigenes Projekt</span>' : ''}</button>`}
         ${o.extraPlaceholder ? `<input type="text" class="rel-extra" data-idx="${i}" value="${escapeHtml(r.extra || '')}" placeholder="${escapeHtml(o.extraPlaceholder)}" ${o.extraList ? `list="${o.extraList}"` : ''} aria-label="${escapeHtml(o.extraPlaceholder)} – ${escapeHtml(r.label)}">` : ''}
         <button type="button" class="rel-remove" data-idx="${i}" aria-label="${escapeHtml(r.label)} entfernen">×</button>
       </li>`).join('')}
@@ -2679,16 +2716,28 @@ function titelRels(t) {
   };
 }
 
+// Titel-Kartei (D42): nach vier Fragen gegliedert – Zahlen, Warum, Wann raus (bzw. rein), Verlauf.
+// Selten gebrauchte Teile sind eingeklappt, solange sie leer sind; geöffnete bleiben beim Neuzeichnen offen.
+const karteiOffen = new Set();
+function abschnitt(id, key, titel, inhalt, o = {}) {
+  const k = `${id}:${key}`;
+  if (o.klappbar) {
+    const offen = o.gefuellt || karteiOffen.has(k);
+    return `<details class="ks ks-klapp" data-ks="${key}" ${offen ? 'open' : ''}><summary class="ks-head">${escapeHtml(titel)}${o.zusatz || ''}</summary><div class="ks-body">${inhalt}</div></details>`;
+  }
+  return `<section class="ks" data-ks="${key}" aria-labelledby="ks-${key}"><h3 class="ks-head" id="ks-${key}">${escapeHtml(titel)}${o.zusatz || ''}</h3><div class="ks-body">${inhalt}</div></section>`;
+}
 function titelBody(t) {
   const st = titelStatus(t);
   const pos = positionenOf(t);
   const rel = titelRels(t);
   let html = '';
+  // ---- Zahlen
   if (st === 'position') {
     const menge = pos.reduce((s, p) => s + (p.menge || 0), 0);
-    const p0 = pos[0];
+    const p0 = neuestePosition(t);
     const sk = titelSeitKauf(t);
-    html += `<div class="kz-grid" data-teil-detail="Kennzahlen">
+    html += `<div class="kz-grid kz-3" data-teil-detail="Kennzahlen">
       ${kz('Menge', fmtNum(menge, menge % 1 ? 4 : 0))}
       ${kz('Einstand Ø', p0 && p0.einstand_kurs != null ? `${fmtNum(p0.einstand_kurs)} ${escapeHtml(p0.waehrung || '')}` : '–')}
       ${kz('Kurs ' + formatDate(p0.stichtag), p0 && p0.kurs != null ? `${fmtNum(p0.kurs)} ${escapeHtml(p0.waehrung || '')}` : '–')}
@@ -2708,67 +2757,79 @@ function titelBody(t) {
         <tr class="tb-sum"><th scope="row">zusammen</th>${zeile('', pos)}</tr></tbody></table></div></div>`;
     }
   }
+  // ---- Produkt (nur selbst angelegte Titel)
   if (!isImportBacked(t)) {
-    html += `<div class="kf-grid">${kfText('Ticker / Kürzel', 'ticker', t.ticker)}${kfText('ISIN', 'isin', t.isin)}${kfText('Währung', 'waehrung', t.waehrung, { placeholder: 'z. B. USD' })}</div>`;
-    html += kfText('Name', 'name', t.name);
-    html += `<div class="kf-grid">${kfMenu('Produktart', 'mProdukt', 'Produktart')}</div>`;
+    html += abschnitt(t.id, 'produkt', 'Produkt',
+      `<div class="kf-grid">${kfText('Ticker / Kürzel', 'ticker', t.ticker)}${kfText('ISIN', 'isin', t.isin)}${kfText('Währung', 'waehrung', t.waehrung, { placeholder: 'z. B. USD' })}</div>
+      ${kfText('Name', 'name', t.name)}<div class="kf-grid">${kfMenu('Produktart', 'mProdukt', 'Produktart')}</div>`);
   }
+  // ---- Warum
+  let warum = '';
   if (st === 'position') {
-    html += `<div class="kf-grid">${kfMenu('Kategorie', 'mRolle', 'Kategorie')}</div>`;
+    warum += `<div class="kf-grid">${kfMenu('Kategorie', 'mRolle', 'Kategorie')}</div>`;
+    const er = excelRollen(t);
+    if (!t.rolle_eigen && er.length > 1) {
+      const je = Array.from(new Set(positionenOf(t).filter(p => p.rolle).map(p => `${depotLabel(p.depot)}: ${ROLLE_LABEL[p.rolle] || p.rolle}`))).join(', ');
+      warum += `<p class="kf-hint" id="rolle-hint">Die Excel widersprechen sich (${escapeHtml(je)}); bis du festlegst, gilt die strengere Kategorie.</p>`;
+    }
   }
-  html += kurznotizField(t, 'Kurz: warum dieser Titel – erscheint in der Liste');
-  html += kfText('These zu diesem Titel', 'warum', t.warum, { multiline: true, placeholder: 'In eigenen Worten: welche Entwicklung, warum dieser Titel' });
-
-  if (st !== 'watchlist' || hatExit(t) || t.kauf_zeigen) {
-    html += `<div class="field-group kf-sec" data-sec="exit"><div class="field-label">Exit-Kriterium${istKern(t) ? ' <span class="muted">(Kernbestand, freiwillig)</span>' : ''}</div>
-      ${exitVonKi(t) ? `<div class="herkunft-box" id="exit-ki"><span><strong>Von KI vorgeschlagen</strong>${t.exit_quelle ? ' · ' + escapeHtml(t.exit_quelle) : ''}. Bearbeiten oder übernehmen entfernt die Markierung.</span>
+  warum += kurznotizField(t, 'Kurz: warum dieser Titel – erscheint in der Liste');
+  warum += kfText('These zu diesem Titel', 'warum', t.warum, { multiline: true, placeholder: 'In eigenen Worten: welche Entwicklung, warum dieser Titel' });
+  warum += relEditor('thesen', 'Thesen', rel.thesen, { addLabel: 'These' });
+  warum += knotenGroup();
+  html += abschnitt(t.id, 'warum', st === 'watchlist' ? 'Warum dieser Titel' : 'Warum ich ihn halte', warum);
+  // ---- Wann steige ich ein (Watchlist)
+  if (st === 'watchlist') {
+    html += abschnitt(t.id, 'einstieg', 'Wann steige ich ein',
+      `${kfText('Wann einsteigen', 'einstieg_text', t.einstieg_text, { multiline: true, placeholder: 'z. B. Rückgang um 20 % vom Hoch, oder ein Ereignis' })}
+      <div class="kf-grid">${markKind(kfDate('Erreicht am', 'einstieg_erreicht', t.einstieg_erreicht, { describedby: 'einst-hint' }), 'einstieg_erreicht', 'date')}</div>
+      <p class="kf-hint" id="einst-hint">Ein Datum zeigt den Titel unter «Gelegenheiten».</p>`);
+  }
+  // ---- Wann steige ich aus: Exit-Kriterium und nächste Prüfung zusammen
+  const exitInhalt = `${exitVonKi(t) ? `<div class="herkunft-box" id="exit-ki"><span><strong>Von KI vorgeschlagen</strong>${t.exit_quelle ? ' · ' + escapeHtml(t.exit_quelle) : ''}. Bearbeiten oder übernehmen entfernt die Markierung.</span>
         <button type="button" class="btn btn-sm" id="btnExitUebernehmen">als eigenes übernehmen</button></div>` : ''}
       ${kfText('Wann verkaufen', 'exit_text', t.exit_text, { multiline: true, placeholder: 'Ereignis oder Entwicklung, die die These widerlegt oder erfüllt' })}
       <div class="kf-grid">${markKind(kfNum('Kurs fällt unter', 'exit_unter', exitUnter(t), { describedby: 'exit-hint' }), 'exit_unter', 'num')}${markKind(kfNum('Kurs steigt über', 'exit_ueber', exitUeber(t), { describedby: 'exit-hint' }), 'exit_ueber', 'num')}</div>
-      <p class="kf-hint" id="exit-hint">${exitHinweis(t)}</p></div>`;
-  }
-  if (st === 'watchlist') {
-    html += `<div class="field-group kf-sec" data-sec="einstieg"><div class="field-label">Einstiegskriterium</div>
-      ${kfText('Wann einsteigen', 'einstieg_text', t.einstieg_text, { multiline: true, placeholder: 'z. B. Rückgang um 20 % vom Hoch, oder ein Ereignis' })}
-      <div class="kf-grid">${markKind(kfDate('Erreicht am', 'einstieg_erreicht', t.einstieg_erreicht, { describedby: 'einst-hint' }), 'einstieg_erreicht', 'date')}</div>
-      <p class="kf-hint" id="einst-hint">Ein Datum hier zeigt den Titel unter «Gelegenheiten». Leeren, wenn erledigt.</p></div>`;
-  }
-  // Kauf planen (D38): erscheint in der Übersicht unter «Bestand nach Thema», wenn angehakt
-  html += `<div class="field-group kf-sec" data-sec="kauf"><div class="field-label">${st === 'position' ? 'Zukauf planen' : 'Kauf planen'}</div>
-    <div class="kf-grid">${markKind(kfDate('Geplant am', 'kauf_datum', t.kauf_datum), 'kauf_datum', 'date')}${markKind(kfNum('Betrag CHF', 'kauf_betrag', t.kauf_betrag), 'kauf_betrag', 'num')}
-    ${markKind(kfNum('Limite (Kurs, optional)', 'kauf_limite', t.kauf_limite), 'kauf_limite', 'num')}</div>
-    <div class="kf kf-check"><input type="checkbox" id="kf-kauf_zeigen" data-field="kauf_zeigen" ${t.kauf_zeigen ? 'checked' : ''} aria-describedby="kauf-hint"><label for="kf-kauf_zeigen">In der Übersicht zeigen</label></div>
-    <p class="kf-hint" id="kauf-hint">Zeigt den geplanten Kauf in seiner Themengruppe, mit Datum, Betrag und Produktangaben. Nach dem Kauf und dem Import verschwindet er von selbst.</p></div>`;
+      <p class="kf-hint" id="exit-hint">${exitHinweis(t)}</p>
+      <div class="kf-grid">${markKind(kfDate('Nächste Prüfung', 'naechste_pruefung', t.naechste_pruefung), 'naechste_pruefung', 'date')}</div>
+      ${pruefungFaellig(t) ? `<p class="kf-hint warn-t">fällig seit ${escapeHtml(formatDateLong(t.naechste_pruefung))}</p>` : ''}`;
+  const exitZusatz = istKern(t) ? ' <span class="ks-zusatz">Kernbestand, freiwillig</span>' : '';
+  html += abschnitt(t.id, 'exit', 'Wann steige ich aus', exitInhalt,
+    st === 'watchlist' ? { klappbar: true, gefuellt: hatExit(t) || !!t.kauf_zeigen || !!t.naechste_pruefung, zusatz: exitZusatz } : { zusatz: exitZusatz });
+  // ---- Hebelprodukt
   if (istHebel(t)) {
     const ka = koAbstand(t);
-    html += `<div class="field-group kf-sec" data-sec="hebel"><div class="field-label">Hebelprodukt</div>
-      <div class="kf-grid">${kfText('Basiswert', 'ko_basiswert', t.ko_basiswert)}${kfMenu('Richtung', 'mKoRicht', 'Long oder Short')}
+    html += abschnitt(t.id, 'hebel', 'Hebelprodukt',
+      `<div class="kf-grid">${kfText('Basiswert', 'ko_basiswert', t.ko_basiswert)}${kfMenu('Richtung', 'mKoRicht', 'Long oder Short')}
       ${markKind(kfNum('Knock-out / Stop-Loss', 'ko_schwelle', t.ko_schwelle), 'ko_schwelle', 'num')}${markKind(kfNum('Finanzierungslevel', 'ko_finanzierung', t.ko_finanzierung), 'ko_finanzierung', 'num')}
       ${markKind(kfNum('Hebel', 'ko_hebel', t.ko_hebel), 'ko_hebel', 'num')}${kfText('Emittent', 'ko_emittent', t.ko_emittent)}
       ${markKind(kfNum('Kurs Basiswert', 'ko_basis', t.ko_basis), 'ko_basis', 'num')}${markKind(kfDate('Stand vom', 'ko_datum', t.ko_datum), 'ko_datum', 'date')}</div>
-      <p class="kf-hint">${ka == null ? 'Schwelle und Kurs des Basiswerts eintragen, dann erscheint der Abstand zum Knock-out.' : `Abstand zum Knock-out: <span class="${ka < 0.1 ? 'warn-t' : ''}">${fmtPct(ka, 1, false)}</span>`}</p></div>`;
+      <p class="kf-hint">${ka == null ? 'Schwelle und Kurs des Basiswerts eintragen, dann erscheint der Abstand zum Knock-out.' : `Abstand zum Knock-out: <span class="${ka < 0.1 ? 'warn-t' : ''}">${fmtPct(ka, 1, false)}</span>`}</p>`);
   }
-
-  html += `<div class="field-group kf-sec" data-sec="pruefung"><div class="field-label">Prüfung und Journal</div>
-    <div class="kf-grid">${markKind(kfDate('Nächste Prüfung', 'naechste_pruefung', t.naechste_pruefung), 'naechste_pruefung', 'date')}</div>
-    ${pruefungFaellig(t) ? `<p class="kf-hint warn-t">fällig seit ${escapeHtml(formatDateLong(t.naechste_pruefung))}</p>` : ''}
-    ${journalComposer('titel')}
-    <div class="btn-row"><button type="button" class="btn btn-sm" id="btnTitelLehre">+ Lehre</button></div>
+  // ---- Kauf planen (D38), eingeklappt solange leer
+  html += abschnitt(t.id, 'kauf', st === 'position' ? 'Zukauf planen' : 'Kauf planen',
+    `<div class="kf-grid">${markKind(kfDate('Geplant am', 'kauf_datum', t.kauf_datum), 'kauf_datum', 'date')}${markKind(kfNum('Betrag CHF', 'kauf_betrag', t.kauf_betrag), 'kauf_betrag', 'num')}
+    ${markKind(kfNum('Limite (Kurs, optional)', 'kauf_limite', t.kauf_limite), 'kauf_limite', 'num')}</div>
+    <div class="kf kf-check"><input type="checkbox" id="kf-kauf_zeigen" data-field="kauf_zeigen" ${t.kauf_zeigen ? 'checked' : ''} aria-describedby="kauf-hint"><label for="kf-kauf_zeigen">In der Übersicht zeigen</label></div>
+    <p class="kf-hint" id="kauf-hint">Erscheint in seiner Themengruppe; nach Kauf und Import verschwindet er.</p>`,
+    { klappbar: true, gefuellt: !!(t.kauf_zeigen || t.kauf_datum || t.kauf_betrag != null) });
+  // ---- Verlauf: Journal (Erfassen erst auf Wunsch) und Buchungen
+  const offenJ = karteiOffen.has(`${t.id}:jc`);
+  html += abschnitt(t.id, 'verlauf', 'Verlauf',
+    `<div class="btn-row"><button type="button" class="btn btn-sm" id="btnJcAuf" aria-expanded="${offenJ}" aria-controls="jcBox">+ Eintrag</button>
+      <button type="button" class="btn btn-sm" id="btnTitelLehre">+ Lehre</button></div>
+    <div id="jcBox" ${offenJ ? '' : 'hidden'}>${journalComposer('titel')}</div>
     ${journalMini(journalOfTicker(t.ticker), 'Noch keine Einträge.')}
-  </div>`;
-
-  html += relEditor('thesen', 'Thesen', rel.thesen, { addLabel: 'These' });
-  html += knotenGroup();
-  html += kfText('Informationen', 'notiz', t.notiz, { multiline: true, placeholder: 'Weitere Informationen, ohne Längenbegrenzung' });
-  html += relEditor('links', 'Links', rel.links, { addLabel: 'Link' });
-  html += buchungenBlock(t);
-  if (isImportBacked(t)) {
-    html += `<p class="kf-hint">Stammdaten und Zahlen kommen aus dem Excel (${escapeHtml([t.isin, t.anlageklasse].filter(Boolean).join(' · '))}). Änderungen dort, dann neu importieren.</p>`;
-  }
+    ${buchungenBlock(t)}`);
+  // ---- Mehr: Informationen, Links, Stammdaten
+  const stamm = isImportBacked(t) ? `<p class="kf-hint">Stammdaten und Zahlen aus dem Excel (${escapeHtml([t.isin, t.anlageklasse].filter(Boolean).join(' · '))}).</p>` : '';
+  html += abschnitt(t.id, 'mehr', 'Informationen und Links',
+    kfText('Informationen', 'notiz', t.notiz, { multiline: true, placeholder: 'Weitere Informationen, ohne Längenbegrenzung' }) + relEditor('links', 'Links', rel.links, { addLabel: 'Link' }) + stamm,
+    { klappbar: true, gefuellt: !!(String(t.notiz || '').trim() || (t.links || []).length) });
   return html;
 }
 function exitHinweis(t) {
-  if (exitUnter(t) == null && exitUeber(t) == null) return 'Optional: eine oder beide Kursschwellen in Handelswährung. Sie werden am Kurs des letzten Stands gemessen.';
+  if (exitUnter(t) == null && exitUeber(t) == null) return 'Optional, in Handelswährung; gemessen am Kurs des letzten Stands.';
   if (titelKurs(t) == null) return 'Kein Kurs im Stand, die Schwellen werden noch nicht gemessen.';
   const a = exitAbstaende(t);
   const teil = (x, name) => x == null ? '' : x <= 0 ? `<span class="warn-t">${name} erreicht</span>` : `noch ${fmtPct(x, 1, false)} bis ${name}`;
@@ -2782,19 +2843,28 @@ function buchungenBlock(t) {
   const er = (t.ticker && idx().erByTicker.get(t.ticker)) || [];
   if (!tx.length && !er.length) return '';
   const rows = tx.slice().sort((a, b) => (b.datum || '').localeCompare(a.datum || '')).map(b => `<tr>
-      <td class="num">${escapeHtml(formatDate(b.datum))}</td><td>${escapeHtml(BUCHUNG_TYP[b.typ] || b.typ)}</td>
+      <td class="num"><button type="button" class="lnk" data-ref-type="buchung" data-ref-id="${escapeHtml(b.id)}">${escapeHtml(formatDate(b.datum))}<span class="sr-only">: ${escapeHtml(buchungTitle(b))} öffnen</span></button>${begruendungFehlt(b) ? ' <span class="warn-t" title="Begründung fehlt">!</span><span class="sr-only">, Begründung fehlt</span>' : ''}</td>
+      <td>${escapeHtml(BUCHUNG_TYP[b.typ] || b.typ)}</td>
       <td class="r num">${b.menge != null ? fmtNum(b.menge, b.menge % 1 ? 4 : 0) : ''}</td><td class="r num">${b.kurs != null ? fmtNum(b.kurs) : ''}</td>
-      <td class="r num">${b.realisiert_chf != null ? fmtCHF(b.realisiert_chf) : ''}</td>
-      <td><button type="button" class="lnk" data-ref-type="buchung" data-ref-id="${escapeHtml(b.id)}">${begruendungFehlt(b) ? '<span class="warn-t">Begründung fehlt</span>' : 'ansehen'}<span class="sr-only">: ${escapeHtml(buchungTitle(b))}, ${escapeHtml(formatDate(b.datum))}</span></button></td></tr>`).join('');
+      <td class="r num">${b.realisiert_chf != null ? fmtCHF(b.realisiert_chf) : ''}</td></tr>`).join('');
   const erSum = er.reduce((s, e) => s + (e.betrag_chf || 0), 0);
-  return `<div class="field-group"><div class="field-label">Buchungen aus dem Excel (${tx.length})</div>
-    ${tx.length ? `<div class="tb-wrap"><table class="tb"><thead><tr><th>Datum</th><th>Typ</th><th class="r">Menge</th><th class="r">Kurs</th><th class="r">Realisiert CHF</th><th><span class="sr-only">Beleg</span></th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}
+  return `<div class="field-group"><div class="field-label">Buchungen (${tx.length})</div>
+    ${tx.length ? `<div class="tb-wrap"><table class="tb tb-kompakt"><thead><tr><th>Datum</th><th>Typ</th><th class="r">Menge</th><th class="r">Kurs</th><th class="r">Realisiert</th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}
     ${er.length ? `<p class="kf-hint">Erträge: ${er.length} · CHF ${fmtCHF(erSum, 2)}</p>` : ''}</div>`;
 }
 
 function wireTitelBody(host, t) {
   const { id } = t;
   bindAllPlain(host, 'titel', id);
+  // Eingeklappte Abschnitte: Zustand merken, damit Neuzeichnen sie nicht schliesst
+  host.querySelectorAll('details.ks-klapp').forEach(d => d.addEventListener('toggle', () => {
+    const k = `${id}:${d.dataset.ks}`; if (d.open) karteiOffen.add(k); else karteiOffen.delete(k);
+  }));
+  if ($('btnJcAuf')) $('btnJcAuf').addEventListener('click', () => {
+    const box = $('jcBox'), auf = box.hidden;
+    box.hidden = !auf; $('btnJcAuf').setAttribute('aria-expanded', String(auf));
+    if (auf) { karteiOffen.add(`${id}:jc`); const ta = box.querySelector('textarea'); if (ta) ta.focus(); } else karteiOffen.delete(`${id}:jc`);
+  });
   if ($('btnTitelLehre')) $('btnTitelLehre').addEventListener('click', () => neueLehre(Store.get('titel', id)));
   if ($('btnExitUebernehmen')) $('btnExitUebernehmen').addEventListener('click', () => {
     patch('titel', id, { exit_herkunft: '', exit_geprueft: todayISO() });
@@ -2832,7 +2902,10 @@ function theseRels(th) {
     const st = titelStatus(t);
     const bz = bezugInThese(th, t);
     const sub = [bz && bz.rolle, st === 'position' ? `CHF ${fmtCHF(titelWert(t))}` : STATUS_LABEL[st], bz && bz.bezug].filter(Boolean).join(' · ');
-    return { type: 'titel', id: t.id, label: titelLabel(t) + (t.name && t.ticker ? ' · ' + t.name : ''), sub, rolle: bz ? bz.rolle : '' };
+    // Depot je Titel (D41): Farbe und Kürzel, nur wenn mehrere Depots existieren
+    const deps = depotsAll().length > 1 && st === 'position' ? Array.from(new Set(positionenOf(t).map(p => p.depot))).sort() : [];
+    return { type: 'titel', id: t.id, label: titelLabel(t) + (t.name && t.ticker ? ' · ' + t.name : ''), sub, rolle: bz ? bz.rolle : '',
+      depHtml: deps.length ? `<span class="rel-deps">${deps.map(depotChip).join('')}</span>` : '' };
   }).sort((a, b) => (a.sub.startsWith('E') - b.sub.startsWith('E')) || cmpDe(a.label, b.label));
   const bar = th.barometer && Store.get('maerkte', th.barometer);
   return { titel: rows, barometer: bar ? [{ type: 'maerkte', id: bar.id, label: bar.name || '(ohne Name)', sub: bar.stand || '' }] : [] };
@@ -2849,7 +2922,10 @@ function theseBody(th) {
       ${kfText('Regel', 'regel', th.regel, { multiline: true, placeholder: 'z. B. Universum Länder-ETFs, beste 4 nach 6-Monats-Rendite' })}
       <div class="kf-grid">${markKind(kfNum('Rhythmus (Monate)', 'rhythmus', th.rhythmus, { d: 0 }), 'rhythmus', 'num')}${markKind(kfDate('Nächstes Sortieren', 'naechstes_sortieren', th.naechstes_sortieren), 'naechstes_sortieren', 'date')}</div></div>`;
   }
-  html += relEditor('titel', `Titel${pos.length ? ` · CHF ${fmtCHF(pos.reduce((s, t) => s + titelWert(t), 0))} in Positionen` : ''}`, rel.titel, { addLabel: 'Titel' });
+  // Summe in Positionen, bei mehreren Depots zusätzlich je Depot
+  const jeDepot = depotsAll().length > 1 && pos.length ? ' (' + depotsAll().map(d => [d, pos.reduce((s, t) => s + positionenOf(t, d).reduce((a, p) => a + (p.wert_chf || 0), 0), 0)])
+    .filter(([, v]) => v).map(([d, v]) => `${depotLabel(d)} ${fmtCHF(v)}`).join(', ') + ')' : '';
+  html += relEditor('titel', `Titel${pos.length ? ` · CHF ${fmtCHF(pos.reduce((s, t) => s + titelWert(t), 0))} in Positionen${jeDepot}` : ''}`, rel.titel, { addLabel: 'Titel' });
   html += relEditor('barometer', 'Barometer', rel.barometer, { addLabel: 'Barometer' });
   html += knotenGroup();
   html += `<div class="field-group kf-sec" data-sec="journal"><div class="field-label">Journal der These</div>
@@ -3342,9 +3418,33 @@ function marktKurzLink(m) {
   // Ohne Kürzel und langer Name: gekürzt mit Auslassung, voller Name als Tooltip
   return `<span class="tipwrap tip-trunc"><button type="button" class="lnk" data-go-type="maerkte" data-go-id="${escapeHtml(m.id)}">${escapeHtml(name)}</button><span class="tip" aria-hidden="true">${escapeHtml(name)}</span></span>`;
 }
-function ovLink(type, id, label, extraCls = '') {
-  return `<button type="button" class="lnk ${extraCls}" data-go-type="${type}" data-go-id="${escapeHtml(id)}">${escapeHtml(label)}</button>`;
+function ovLink(type, id, label, extraCls = '', tip = '') {
+  return `<button type="button" class="lnk ${extraCls}" data-go-type="${type}" data-go-id="${escapeHtml(id)}"${tip && tip !== label ? ` data-tip="${escapeHtml(tip)}"` : ''}>${escapeHtml(label)}</button>`;
 }
+// Schwebender Tooltip für [data-tip] (WCAG 1.4.13): bei Hover und Fokus, bleibt beim Überfahren stehen, Esc schliesst.
+// Liegt als eigene Ebene über der Seite, damit Scrollbereiche ihn nicht abschneiden. Für Screenreader steht der Name
+// bereits im Element (sr-only); der Tooltip ist aria-hidden.
+const tipLayer = (() => {
+  let el = null, trigger = null, hideT = null;
+  const ensure = () => { if (!el) { el = document.createElement('div'); el.className = 'tip-layer'; el.setAttribute('aria-hidden', 'true'); el.hidden = true; document.body.appendChild(el);
+    el.addEventListener('mouseenter', () => clearTimeout(hideT)); el.addEventListener('mouseleave', () => hide(150)); } return el; };
+  const show = t => {
+    clearTimeout(hideT); ensure(); trigger = t;
+    el.textContent = t.dataset.tip; el.hidden = false;
+    const r = t.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight;
+    let x = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)), y = r.top - h - 6;
+    if (y < 8) y = r.bottom + 6;
+    el.style.left = x + 'px'; el.style.top = y + 'px';
+  };
+  const hide = (ms = 0) => { clearTimeout(hideT); hideT = setTimeout(() => { if (el) el.hidden = true; trigger = null; }, ms); };
+  document.addEventListener('mouseover', e => { const t = e.target.closest && e.target.closest('[data-tip]'); if (t) show(t); });
+  document.addEventListener('mouseout', e => { const t = e.target.closest && e.target.closest('[data-tip]'); if (t && !(e.relatedTarget && t.contains(e.relatedTarget))) hide(150); });
+  document.addEventListener('focusin', e => { const t = e.target.closest && e.target.closest('[data-tip]'); if (t) show(t); else hide(); });
+  document.addEventListener('focusout', e => { if (e.target.closest && e.target.closest('[data-tip]')) hide(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && el && !el.hidden) hide(); });
+  document.addEventListener('scroll', () => hide(), true);
+  return { hide };
+})();
 
 function renderOverview() {
   const host = $('viewUebersicht');
@@ -3398,7 +3498,7 @@ function renderOverview() {
   const planCells = x => {
     const d = x.t.kauf_datum, faell = d && d <= heute;
     return {
-      titel: `${ovLink('titel', x.t.id, titelLabel(x.t))} <span class="plan-tag">geplant</span><span class="sr-only">, ${escapeHtml(x.t.name || '')}</span>`,
+      titel: `${ovLink('titel', x.t.id, titelLabel(x.t), '', x.t.name || '')} <span class="plan-tag">geplant</span><span class="sr-only">, ${escapeHtml(x.t.name || '')}</span>`,
       rolle: '<span class="muted">Kauf geplant</span>', depot: x.t.kauf_depot ? depotChip(x.t.kauf_depot) : '',
       wert: x.t.kauf_betrag != null ? `<span class="muted">${fmtCHF(x.t.kauf_betrag)}</span><span class="sr-only"> geplant</span>` : '<span class="muted">–</span>',
       anteil: '', seit: '',
@@ -3433,7 +3533,7 @@ function renderOverview() {
       : pruefungFaellig(x.t) ? '<span class="warn-t">fällig</span>' : exitErreicht(x.t) ? '<span class="warn-t">Schwelle</span>' : escapeHtml(datum);
     const punkte = mobil && multi ? ' ' + Array.from(new Set(x.pos.map(p => p.depot))).sort().map(d => `<span class="dpunkt" style="--dc:${depotFarbe(d)}" title="${escapeHtml(depotLabel(d))}"></span><span class="sr-only"> ${escapeHtml(depotLabel(d))}</span>`).join('') : '';
     return {
-      titel: `${ovLink('titel', x.t.id, titelLabel(x.t))}${punkte}<span class="sr-only">, ${escapeHtml(x.t.name || '')}</span>`,
+      titel: `${ovLink('titel', x.t.id, titelLabel(x.t), '', x.t.name || '')}${punkte}<span class="sr-only">, ${escapeHtml(x.t.name || '')}</span>`,
       rolle: escapeHtml(ROLLE_LABEL[titelRolle(x.t)] || ''),
       depot: depotZelle(x),
       wert: multi && !mobil ? wertZelle(x) : fmtCHF(x.wert),
@@ -3507,7 +3607,7 @@ function renderOverview() {
   const hebel = posAll.filter(x => istHebel(x.t));
   const hebelHtml = hebel.length ? `<div class="tb-wrap"><table class="tb"><caption class="sr-only">Hebelprodukte</caption><thead><tr><th scope="col">Titel</th><th scope="col" class="hm">Basiswert</th><th scope="col" class="hm">Richtung</th><th scope="col" class="r">Wert CHF</th><th scope="col" class="r">KO-Abstand</th></tr></thead><tbody>${hebel.map(x => {
       const ka = koAbstand(x.t);
-      return `<tr><td>${ovLink('titel', x.t.id, titelLabel(x.t))}</td><td class="hm">${escapeHtml(x.t.ko_basiswert || '–')}</td><td class="hm">${x.t.ko_richtung === 'short' ? 'Short' : x.t.ko_basiswert ? 'Long' : '–'}</td><td class="r num">${fmtCHF(x.wert)}</td>
+      return `<tr><td>${ovLink('titel', x.t.id, titelLabel(x.t), '', x.t.name || '')}</td><td class="hm">${escapeHtml(x.t.ko_basiswert || '–')}</td><td class="hm">${x.t.ko_richtung === 'short' ? 'Short' : x.t.ko_basiswert ? 'Long' : '–'}</td><td class="r num">${fmtCHF(x.wert)}</td>
         <td class="r num ${ka != null && ka < 0.1 ? 'warn-t' : ''}">${ka == null ? '–' : fmtPct(ka, 1, false)}</td></tr>`;
     }).join('')}</tbody></table></div>`
     : '';
@@ -3840,6 +3940,13 @@ function planVorschlaege(d) {
       korr.push({ collection: k.collection, id, nach: k.nach, label: k.collection === 'titel' ? titelLabel(o) : (o.titel || o.name || id) });
     });
   });
+  // Themen korrigieren (D39): nur wo das zu entfernende Thema noch zugeordnet ist
+  const themenK = [];
+  (d.themen_korrektur || []).forEach(k => {
+    const t = titelByTicker(k.ticker);
+    if (!t || !(k.entfernen || []).some(x => themenOf(t).includes(x))) return;
+    themenK.push({ id: t.id, label: titelLabel(t), k });
+  });
   // Stand aktualisieren: nur bestehende Instrumente, nur wenn der Stand in der App nicht neuer ist
   const stand = [], standAus = [];
   (d.stand_updates || []).forEach(u => {
@@ -3857,7 +3964,7 @@ function planVorschlaege(d) {
     if (hatExit(t) && !exitVonKi(t)) { exitAus.push({ label: titelLabel(t), grund: 'eigenes Kriterium vorhanden' }); return; }
     exitV.push({ id: t.id, label: titelLabel(t), v });
   });
-  return { kind: 'vorschlaege', d, thNeu, thDa, mkNeu, mkDa, vorhanden, neu, korr, stand, standAus, exitV, exitAus, warn: [] };
+  return { kind: 'vorschlaege', d, thNeu, thDa, mkNeu, mkDa, vorhanden, neu, korr, stand, standAus, exitV, exitAus, themenK, warn: [] };
 }
 function showVorschlagPlan(plan) {
   importPlan = plan;
@@ -3878,6 +3985,7 @@ function showVorschlagPlan(plan) {
   if (plan.exitAus.length) html += `<section class="kd-sec"><h3>Exit nicht übernommen · ${plan.exitAus.length}</h3>${li(plan.exitAus.map(x => `${x.label}: ${x.grund}`))}</section>`;
   if (plan.stand.length) html += `<section class="kd-sec"><h3>Stand aktualisieren · ${plan.stand.length}</h3><p>Von KI recherchiert, je mit Quelle. Ändert nur Stand und Datum.</p>${li(plan.stand.map(x => `${x.label}: ${x.u.stand}${x.u.stand_datum ? ' (' + formatDate(x.u.stand_datum) + ')' : ''}`))}</section>`;
   if (plan.standAus.length) html += `<section class="kd-sec"><h3>Stand nicht übernommen · ${plan.standAus.length}</h3>${li(plan.standAus.map(x => `${x.label}: ${x.grund}`))}</section>`;
+  if (plan.themenK.length) html += `<section class="kd-sec"><h3>Themen korrigieren · ${plan.themenK.length}</h3>${li(plan.themenK.map(x => `${x.label}: ${(x.k.entfernen || []).join(', ')} → ${(x.k.hinzufuegen || []).join(', ')}`))}</section>`;
   if (plan.korr.length) html += `<section class="kd-sec"><h3>Markierung ändern · ${plan.korr.length}</h3><p>Nur die Markierung; Inhalte bleiben.</p>${li(plan.korr.map(k => `${k.label}: ${HERKUNFT_LABEL[k.nach] || k.nach}`))}</section>`;
   if (plan.thNeu.length) html += `<section class="kd-sec"><h3>Thesen</h3>${li(plan.thNeu.map(x => `${x.titel}${x.herkunft === 'ki' ? ' · KI' : ''}`))}</section>`;
   if (plan.thDa.length || plan.mkDa.length) html += `<section class="kd-sec"><h3>Schon vorhanden, übersprungen · ${plan.thDa.length + plan.mkDa.length}</h3>${li([...plan.thDa.map(x => x.titel), ...plan.mkDa.map(x => x.name)])}</section>`;
@@ -3913,6 +4021,12 @@ function applyVorschlaege(plan) {
     });
   });
   (plan.korr || []).forEach(k => { DATA[k.collection][k.id] = { ...DATA[k.collection][k.id], herkunft: k.nach, modified: now }; });
+  (plan.themenK || []).forEach(x => {
+    const t = DATA.titel[x.id], weg = new Set(x.k.entfernen || []);
+    const th = Array.from(new Set([...(t.themen || []).filter(k => !weg.has(k)), ...(x.k.hinzufuegen || [])]));
+    (x.k.hinzufuegen || []).forEach(k => { if (!DATA.themenVokabular.includes(k)) DATA.themenVokabular.push(k); });
+    DATA.titel[x.id] = { ...t, themen: th, modified: now };
+  });
   (plan.exitV || []).forEach(x => {
     const v = x.v, t = DATA.titel[x.id];
     const unter = v.exit_unter == null ? null : v.exit_unter, ueber = v.exit_ueber == null ? null : v.exit_ueber;
@@ -3937,6 +4051,7 @@ function applyVorschlaege(plan) {
     const teile = [];
     if ((plan.exitV || []).length) teile.push(`${plan.exitV.length} Exit-Kriterien vorgeschlagen`);
     if ((plan.stand || []).length) teile.push(`Stand bei ${plan.stand.length} Instrumenten aktualisiert`);
+    if ((plan.themenK || []).length) teile.push(`Themen bei ${plan.themenK.length} Titeln korrigiert`);
     if ((plan.korr || []).length) teile.push(`Markierung bei ${plan.korr.length} Einträgen geändert`);
     showToast(teile.join(' · ') || 'Nichts zu übernehmen');
     return;
@@ -3978,13 +4093,14 @@ const LAYOUT_KEY = 'depot_layout_v1';
 // Mindestbreite der Knotenpunkte = Kopfzeile «Knotenpunkte A–Z ‹» knapp nebeneinander; wird gemessen (E31)
 const LIMITS = { knoten: [150, 420], kartei: [300, 760] };
 const SNAP = 16;   // so weit unter die Mindestbreite gezogen, springt die Spalte ganz zu
-let layout = { knoten: 0, kartei: 420, knotenCollapsed: false, karteiCollapsed: false, v: 2 };   // knoten 0 = Mindestbreite
+let layout = { knoten: 0, kartei: 480, knotenCollapsed: false, karteiCollapsed: false, v: 3 };   // knoten 0 = Mindestbreite
 
 function loadLayout() {
   try {
     const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) || '{}');
     Object.assign(layout, saved);
-    if (saved.v !== 2) { layout.knoten = 0; layout.v = 2; }   // einmalig: Standard ist neu die Mindestbreite
+    if (saved.v !== 2 && saved.v !== 3) { layout.knoten = 0; layout.v = 2; }   // einmalig: Standard ist neu die Mindestbreite
+    if (layout.v === 2) { if (layout.kartei === 420) layout.kartei = 480; layout.v = 3; }   // D42: Kartei etwas breiter
   } catch (e) {}
 }
 
@@ -4982,8 +5098,23 @@ function init() {
   initApp();
 }
 
+// Reparatur (D39): «Grund / Entscheid» einer Einlieferung oder eines Titelumtauschs wurde in einer früheren
+// Version als Kauf/Verkauf übernommen; solche Einträge werden Notiz. Idempotent.
+function repariereJournal() {
+  let n = 0;
+  const bs = idx().buchungById;
+  Object.entries(DATA.journal || {}).forEach(([id, j]) => {
+    if (j.deleted || !id.startsWith('j-g-') || (j.art !== 'kauf' && j.art !== 'verkauf')) return;
+    const b = bs.get(id.slice(4));
+    if (b && b.typ !== 'kauf' && b.typ !== 'verkauf') { DATA.journal[id] = { ...j, art: 'notiz', modified: nowISO() }; n++; }
+  });
+  if (n) { saveLocal(); touchData(); }
+  return n;
+}
+
 function initApp() {
   loadLocal();
+  repariereJournal();
   loadLayout();
   try {
     const s = JSON.parse(localStorage.getItem(SORT_KEY) || '{}');
