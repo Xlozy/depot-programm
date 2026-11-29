@@ -730,6 +730,7 @@ thead.sr-only-head th { height: 0; padding-top: 0; padding-bottom: 0; border: 0;
 .grp-head .tb-wrap { padding: 0 8px; }
 .herkunft-box { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 0 0 14px; padding: 8px 12px; border: 1px solid var(--line-2); border-left: 3px solid var(--diamond); border-radius: 4px; background: var(--raised); font-size: 13px; color: var(--text-2); }
 .herkunft-box strong { color: var(--diamond); font-weight: 600; }
+.ki-mark { font-size: 10.5px; font-weight: 600; color: var(--diamond); border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; margin-left: 6px; line-height: 1.3; }
 </style>
 </head>
 <body>
@@ -1418,6 +1419,9 @@ function exitVonKi(t) {
   const gl = (a, b) => (a == null ? null : a) === (b == null ? null : b);
   return (t.exit_text || '') === (k.text || '') && gl(exitUnter(t), k.unter) && gl(exitUeber(t), k.ueber);
 }
+// Geplante Bewegung (D44): Watchlist kauft, Position kauft zu oder verkauft
+function bewegungArt(t) { return titelStatus(t) === 'position' && t.kauf_art === 'verkauf' ? 'verkauf' : 'kauf'; }
+function bewegungLabel(t) { return bewegungArt(t) === 'verkauf' ? 'Verkauf' : titelStatus(t) === 'position' ? 'Zukauf' : 'Kauf'; }
 function istErinnerung(t) { return titelRolle(t) === 'erinnerung'; }
 function exitOffen(t) { return !istKern(t) && !istErinnerung(t) && (!hatExit(t) || exitVonKi(t)); }
 function hatExit(t) { return !!String(t.exit_text || '').trim() || exitUnter(t) != null || exitUeber(t) != null; }
@@ -2336,12 +2340,17 @@ function discardEmptyDraft(except) {
   if (it && isEmptyDraft(type, it)) {
     Store.remove(type, id);
     if (selected[TYPE_AREA[type]] === id) selected[TYPE_AREA[type]] = null;
+    return true;
   }
+  return false;
 }
 
 function selectEntry(type, id, opts = {}) {
-  discardEmptyDraft({ type, id });
+  const verworfen = discardEmptyDraft({ type, id });
   const area = TYPE_AREA[type];
+  // Leerer Entwurf verworfen oder Eintrag nicht mehr vorhanden: Liste nachführen, sonst bleibt eine tote Zeile stehen
+  if (type !== 'buchung' && !Store.get(type, id)) { if (area === currentView) { renderListe(); markSelectedRow(); } return; }
+  if (verworfen && area === currentView) renderListe();
   selected[area] = id;
   if (!opts.fromHistory) navPush({ type, id }, opts.replace);
   if (area !== currentView) switchView(area);
@@ -2732,7 +2741,7 @@ function titelBody(t) {
   const st = titelStatus(t);
   const pos = positionenOf(t);
   const rel = titelRels(t);
-  let html = '';
+  let html = kiTitelBox(t);
   // ---- Zahlen
   if (st === 'position') {
     const menge = pos.reduce((s, p) => s + (p.menge || 0), 0);
@@ -2809,12 +2818,14 @@ function titelBody(t) {
       <p class="kf-hint">${ka == null ? 'Schwelle und Kurs des Basiswerts eintragen, dann erscheint der Abstand zum Knock-out.' : `Abstand zum Knock-out: <span class="${ka < 0.1 ? 'warn-t' : ''}">${fmtPct(ka, 1, false)}</span>`}</p>`);
   }
   // ---- Kauf planen (D38), eingeklappt solange leer
-  html += abschnitt(t.id, 'kauf', st === 'position' ? 'Zukauf planen' : 'Kauf planen',
-    `<div class="kf-grid">${markKind(kfDate('Geplant am', 'kauf_datum', t.kauf_datum), 'kauf_datum', 'date')}${markKind(kfNum('Betrag CHF', 'kauf_betrag', t.kauf_betrag), 'kauf_betrag', 'num')}
+  const verk = bewegungArt(t) === 'verkauf';
+  html += abschnitt(t.id, 'kauf', st === 'position' ? 'Bewegung planen' : 'Kauf planen',
+    `<div class="kf-grid">${st === 'position' ? kfMenu('Art', 'mKaufArt', 'Art der Bewegung') : ''}${markKind(kfDate('Geplant am', 'kauf_datum', t.kauf_datum), 'kauf_datum', 'date')}
+    ${st === 'position' ? markKind(kfNum('Menge (optional)', 'kauf_menge', t.kauf_menge, { describedby: 'kauf-hint' }), 'kauf_menge', 'num') : ''}${markKind(kfNum(verk ? 'Betrag CHF (optional)' : 'Betrag CHF', 'kauf_betrag', t.kauf_betrag), 'kauf_betrag', 'num')}
     ${markKind(kfNum('Limite (Kurs, optional)', 'kauf_limite', t.kauf_limite), 'kauf_limite', 'num')}</div>
     <div class="kf kf-check"><input type="checkbox" id="kf-kauf_zeigen" data-field="kauf_zeigen" ${t.kauf_zeigen ? 'checked' : ''} aria-describedby="kauf-hint"><label for="kf-kauf_zeigen">In der Übersicht zeigen</label></div>
-    <p class="kf-hint" id="kauf-hint">Erscheint in seiner Themengruppe; nach Kauf und Import verschwindet er.</p>`,
-    { klappbar: true, gefuellt: !!(t.kauf_zeigen || t.kauf_datum || t.kauf_betrag != null) });
+    <p class="kf-hint" id="kauf-hint">${st === 'position' ? 'Menge oder Betrag; erscheint in der Übersicht und verschwindet, sobald die Buchung importiert ist.' : 'Erscheint in seiner Themengruppe; nach Kauf und Import verschwindet er.'}</p>`,
+    { klappbar: true, gefuellt: !!(t.kauf_zeigen || t.kauf_datum || t.kauf_betrag != null || t.kauf_menge != null) });
   // ---- Journal (Erfassen erst auf Wunsch) und Buchungen
   const offenJ = karteiOffen.has(`${t.id}:jc`);
   html += abschnitt(t.id, 'verlauf', 'Journal',
@@ -2828,6 +2839,10 @@ function titelBody(t) {
   html += abschnitt(t.id, 'mehr', 'Informationen und Links',
     kfText('Informationen', 'notiz', t.notiz, { multiline: true, placeholder: 'Weitere Informationen, ohne Längenbegrenzung' }) + relEditor('links', 'Links', rel.links, { addLabel: 'Link' }) + stamm,
     { klappbar: true, gefuellt: !!(String(t.notiz || '').trim() || (t.links || []).length) });
+  // Eingelesene, noch unveränderte Felder kennzeichnen
+  kiFelderAktiv(t).forEach(f => {
+    html = html.replace(new RegExp(`(for="kf-${f}">[^<]*)</label>`), '$1<span class="ki-mark" aria-hidden="true">KI</span><span class="sr-only">, von KI ergänzt</span></label>');
+  });
   return html;
 }
 function exitHinweis(t) {
@@ -2867,6 +2882,21 @@ function wireTitelBody(host, t) {
     box.hidden = !auf; $('btnJcAuf').setAttribute('aria-expanded', String(auf));
     if (auf) { karteiOffen.add(`${id}:jc`); const ta = box.querySelector('textarea'); if (ta) { ta.dispatchEvent(new Event('input')); ta.focus(); } } else karteiOffen.delete(`${id}:jc`);
   });
+  // Ergänzungen der KI (D43): Übernehmen; ein bearbeitetes Feld verliert die Markierung sofort
+  const kiBtn = () => { if ($('btnKiTitelUebernehmen')) $('btnKiTitelUebernehmen').addEventListener('click', () => {
+    patch('titel', id, { ki_felder: {}, ki_aenderungen: '', ki_quellen: [] });
+    announce('Ergänzungen übernommen');
+    renderKartei();
+  }); };
+  kiBtn();
+  kiFelderAktiv(t).forEach(f => { const el = $('kf-' + f); if (el) el.addEventListener('change', () => setTimeout(() => {
+    const cur = Store.get('titel', id), aktiv = kiFelderAktiv(cur);
+    if (aktiv.includes(f)) return;
+    const lab = host.querySelector(`label[for="kf-${f}"]`);
+    if (lab) lab.querySelectorAll('.ki-mark, .ki-mark + .sr-only').forEach(x => x.remove());
+    const box = $('ki-titel');
+    if (box) { const neu = kiTitelBox(cur); if (neu) { box.outerHTML = neu; kiBtn(); } else box.remove(); }
+  }, 0)); });
   if ($('btnTitelLehre')) $('btnTitelLehre').addEventListener('click', () => neueLehre(Store.get('titel', id)));
   if ($('btnExitUebernehmen')) $('btnExitUebernehmen').addEventListener('click', () => {
     patch('titel', id, { exit_herkunft: '', exit_geprueft: todayISO() });
@@ -2880,6 +2910,7 @@ function wireTitelBody(host, t) {
     () => { patch('titel', id, { produktart: $('mProdukt').dataset.value }); renderKartei({ focus: '#mProdukt' }); });
   if ($('mRolle')) menuField('titel', id, 'mRolle', ROLLEN, titelRolle(t) || 'taktisch', 'rolle_eigen', 'Kategorie',
     () => { patch('titel', id, { rolle_eigen: $('mRolle').dataset.value }); renderKartei({ focus: '#mRolle' }); });
+  if ($('mKaufArt')) menuField('titel', id, 'mKaufArt', [['kauf', 'Zukauf'], ['verkauf', 'Verkauf']], t.kauf_art || 'kauf', 'kauf_art', 'Art der Bewegung', () => { renderKartei({ focus: '#mKaufArt' }); renderListe(); markSelectedRow(); });
   if ($('mKoRicht')) menuField('titel', id, 'mKoRicht', [['long', 'Long'], ['short', 'Short']], t.ko_richtung || 'long', 'ko_richtung', 'Long oder Short');
   const rel = titelRels(t);
   const cur = () => (Store.get('titel', id).thesen || []).slice();
@@ -3273,8 +3304,17 @@ function renderKartei(opts = {}) {
   saved.textContent = type === 'buchung' ? 'Nur lesen, Quelle ist das Excel' : 'Änderungen werden automatisch gespeichert';
   foot.appendChild(saved);
   const canDelete = type !== 'buchung' && !(type === 'titel' && titelStatus(item) !== 'watchlist');
+  if (canDelete || type === 'titel') foot.appendChild(Object.assign(document.createElement('div'), { className: 'btn-spacer' }));
+  if (type === 'titel' && !isEmptyDraft('titel', item)) {
+    const ex = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', id: 'btnTitelExport', textContent: 'Exportieren' });
+    ex.setAttribute('aria-describedby', 'titelExportHint');
+    ex.addEventListener('click', () => exportTitel(Store.get('titel', id)));
+    const ein = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', id: 'btnTitelEinlesen', textContent: 'Einlesen …' });
+    ein.addEventListener('click', () => $('standFile').click());
+    const hint = Object.assign(document.createElement('span'), { id: 'titelExportHint', className: 'sr-only', textContent: 'Kartei als Datei, zum Beispiel für einen Chat mit Claude; ergänzt mit «Einlesen» zurückholen.' });
+    foot.append(ex, ein, hint);
+  }
   if (canDelete) {
-    foot.appendChild(Object.assign(document.createElement('div'), { className: 'btn-spacer' }));
     const delBtn = document.createElement('button');
     delBtn.className = 'btn btn-danger';
     delBtn.type = 'button';
@@ -3479,7 +3519,7 @@ function renderOverview() {
   const geplant = Store.list('titel').filter(t => t.kauf_zeigen && !imBestand.has(t.id) && (ov.depot === 'alle' || !t.kauf_depot || t.kauf_depot === ov.depot))
     .map(t => ({ t, pos: [], wert: 0, einstand: 0, plan: true }));
   [...posAll.filter(x => x.t.kauf_zeigen), ...geplant].filter(x => x.t.kauf_datum && x.t.kauf_datum <= heute)
-    .forEach(x => zuPruefen.push(ovLink('titel', x.t.id, `${titelLabel(x.t)} · ${x.plan ? 'Kauf' : 'Zukauf'} geplant ${formatDate(x.t.kauf_datum)}`)));
+    .forEach(x => zuPruefen.push(ovLink('titel', x.t.id, `${titelLabel(x.t)} · ${bewegungLabel(x.t)} geplant ${formatDate(x.t.kauf_datum)}`)));
 
   // Bestand nach Thema (D07): Mehrfachnennung, Summen sind Obergrenzen
   const gruppen = new Map();
@@ -3531,7 +3571,7 @@ function renderOverview() {
     const exit = hatExit(x.t) ? escapeHtml(x.t.exit_text || `Kurs ${exitKurzText(x.t)}`)
       : istKern(x.t) ? '<span class="muted">Kern, keines</span>' : istErinnerung(x.t) ? '<span class="muted">Erinnerung</span>' : '<span class="warn-t">fehlt</span>';
     const datum = x.t.naechste_pruefung ? (mobil ? formatDateKurz(x.t.naechste_pruefung) : formatDate(x.t.naechste_pruefung)) : '';
-    const pr = x.t.kauf_zeigen ? `<span class="${x.t.kauf_datum && x.t.kauf_datum <= heute ? 'warn-t' : ''}">Zukauf ${escapeHtml(datumKurz(x.t.kauf_datum)) || '–'}</span>`
+    const pr = x.t.kauf_zeigen ? `<span class="${x.t.kauf_datum && x.t.kauf_datum <= heute ? 'warn-t' : ''}">${bewegungLabel(x.t)} ${escapeHtml(datumKurz(x.t.kauf_datum)) || '–'}</span>`
       : pruefungFaellig(x.t) ? '<span class="warn-t">fällig</span>' : exitErreicht(x.t) ? '<span class="warn-t">Schwelle</span>' : escapeHtml(datum);
     const punkte = mobil && multi ? ' ' + Array.from(new Set(x.pos.map(p => p.depot))).sort().map(d => `<span class="dpunkt" style="--dc:${depotFarbe(d)}" title="${escapeHtml(depotLabel(d))}"></span><span class="sr-only"> ${escapeHtml(depotLabel(d))}</span>`).join('') : '';
     return {
@@ -3553,7 +3593,7 @@ function renderOverview() {
     const c = zeileCells(x), cls = x.plan || x.t.kauf_zeigen ? 'plan' : istErinnerung(x.t) ? 'faded' : '';
     let h = `<tr${cls ? ` class="${cls}"` : ''}>${spalten.map(([k, , , kc]) => `<td class="${kc}">${c[k]}</td>`).join('')}</tr>`;
     if (x.plan || x.t.kauf_zeigen) {
-      const det = [x.plan ? '' : `Zukauf${x.t.kauf_betrag != null ? ' CHF ' + fmtCHF(x.t.kauf_betrag) : ''}`, produktZeile(x.t)].filter(Boolean).join(' · ');
+      const det = [x.plan ? '' : [bewegungLabel(x.t), x.t.kauf_menge != null ? fmtNum(x.t.kauf_menge, x.t.kauf_menge % 1 ? 4 : 0) + ' Stk.' : '', x.t.kauf_betrag != null ? 'CHF ' + fmtCHF(x.t.kauf_betrag) : ''].filter(Boolean).join(' '), produktZeile(x.t)].filter(Boolean).join(' · ');
       if (det) h += `<tr class="plan-detail"><td colspan="${spalten.length}">${escapeHtml(det)}</td></tr>`;
     }
     return h;
@@ -3813,6 +3853,7 @@ function applyImport() {
   const plan = importPlan;
   if (!plan) return;
   if (plan.kind === 'vorschlaege') { applyVorschlaege(plan); return; }
+  if (plan.kind === 'titel') { applyTitel(plan); return; }
   const { d } = plan;
   const prev = plan.prev;
   const heute = todayISO();
@@ -3826,11 +3867,12 @@ function applyImport() {
   DATA.staende['stand-' + d.depot] = { ...rest, verlauf, migriert: (prev && prev.migriert) || (plan.migrate ? heute : ''), modified: nowISO() };
   IDX = null;
 
-  // Geplanten Kauf erledigen (D38): neuer Kauf desselben Tickers ab 14 Tagen vor dem geplanten Datum
+  // Geplante Bewegung erledigen (D38, D44): neuer Kauf bzw. Verkauf desselben Tickers ab 14 Tagen vor dem geplanten Datum
   const prevIds = new Set(prev ? (prev.transaktionen || []).map(t => t.id) : []);
   Store.list('titel').filter(t => t.kauf_zeigen).forEach(t => {
     const ab = t.kauf_datum ? addDaysISO(t.kauf_datum, -14) : '0000';
-    const tx = (d.transaktionen || []).find(b => b.typ === 'kauf' && !prevIds.has(b.id) && normalize(b.ticker) === normalize(t.ticker) && (b.datum || '') >= ab);
+    const typ = t.kauf_art === 'verkauf' ? 'verkauf' : 'kauf';
+    const tx = (d.transaktionen || []).find(b => b.typ === typ && !prevIds.has(b.id) && normalize(b.ticker) === normalize(t.ticker) && (b.datum || '') >= ab);
     if (tx) DATA.titel[t.id] = { ...DATA.titel[t.id], kauf_zeigen: false, kauf_erledigt: tx.datum, modified: nowISO() };
   });
 
@@ -3903,6 +3945,7 @@ async function importStandFile(file) {
     const d = await readJsonFile(file);
     if (d && d.app === 'depot' && !d.format) { importBackupPayload(d); return; }
     if (d && d.format === 'depot-vorschlaege') { showVorschlagPlan(planVorschlaege(d)); return; }
+    if (d && d.format === TITEL_FORMAT) { showTitelPlan(planTitel(d)); return; }
     showImportPlan(planImport(d));
   } catch (e) {
     showToast('Import nicht möglich: ' + e.message);
@@ -4059,6 +4102,169 @@ function applyVorschlaege(plan) {
     return;
   }
   showToast(`${plan.thNeu.length} Thesen, ${plan.mkNeu.length} Märkte-Einträge · ${verkn} Verknüpfungen · ${neuT} neue Watchlist-Titel`);
+}
+
+/* ---------- Einzelne Kartei exportieren und angereichert einlesen (D43) ---------- */
+// Für ein Gespräch mit Claude: die Datei enthält eine Anleitung, die bearbeitbaren Felder unter «titel»
+// und Zusammenhang unter «kontext». Beim Einlesen zählen nur geänderte Felder unter «titel»; sie gelten als
+// «von KI ergänzt», bis sie bearbeitet oder übernommen werden (wie die Exit-Vorschläge, D26).
+const TITEL_FORMAT = 'depot-titel';
+// [Feld, Bezeichnung, Art]; Art: text, zahl, datum, liste, wahl
+const TITEL_FELDER = [
+  ['name', 'Name', 'text'], ['isin', 'ISIN', 'text'], ['waehrung', 'Währung', 'text'], ['produktart', 'Produktart', 'wahl'],
+  ['kurznotiz', 'Kurznotiz', 'text'], ['warum', 'These zu diesem Titel', 'text'], ['themen', 'Themen', 'liste'],
+  ['einstieg_text', 'Wann einsteigen', 'text'], ['exit_text', 'Wann verkaufen', 'text'],
+  ['exit_unter', 'Kurs fällt unter', 'zahl'], ['exit_ueber', 'Kurs steigt über', 'zahl'], ['naechste_pruefung', 'Nächste Prüfung', 'datum'],
+  ['ko_basiswert', 'Basiswert', 'text'], ['ko_richtung', 'Richtung', 'wahl'], ['ko_schwelle', 'Knock-out / Stop-Loss', 'zahl'],
+  ['ko_finanzierung', 'Finanzierungslevel', 'zahl'], ['ko_hebel', 'Hebel', 'zahl'], ['ko_emittent', 'Emittent', 'text'],
+  ['ko_basis', 'Kurs Basiswert', 'zahl'], ['ko_datum', 'Stand vom', 'datum'],
+  ['kauf_art', 'Geplante Bewegung', 'wahl'], ['kauf_datum', 'Geplant am', 'datum'], ['kauf_menge', 'Menge', 'zahl'], ['kauf_betrag', 'Betrag CHF', 'zahl'], ['kauf_limite', 'Limite', 'zahl'],
+  ['notiz', 'Informationen', 'text'], ['links', 'Links', 'liste'],
+];
+const TITEL_STAMM = ['name', 'isin', 'waehrung'];
+const TITEL_WAHL = { produktart: PRODUKTART.map(p => p[0]).filter(Boolean), ko_richtung: ['long', 'short'], kauf_art: ['kauf', 'verkauf'] };
+const TITEL_EXIT = ['exit_text', 'exit_unter', 'exit_ueber'];
+function titelFeldWert(t, f) {
+  if (f === 'exit_unter') return exitUnter(t);
+  if (f === 'exit_ueber') return exitUeber(t);
+  const v = t[f];
+  return Array.isArray(v) ? v.slice() : v == null ? (['zahl'].includes((TITEL_FELDER.find(x => x[0] === f) || [])[2]) ? null : '') : v;
+}
+function exportTitel(t) {
+  if (!t) return;
+  const felder = {};
+  TITEL_FELDER.forEach(([f]) => { felder[f] = titelFeldWert(t, f); });
+  const st = titelStatus(t), p0 = neuestePosition(t);
+  const thesen = thesenOfTitel(t).map(th => ({ titel: th.titel || '', art: th.art || 'these', kurznotiz: th.kurznotiz || '', begruendung: th.begruendung || '', widerlegt: th.widerlegt || '' }));
+  const d = {
+    format: TITEL_FORMAT, version: 1, app: 'depot', erzeugt: nowISO(),
+    anleitung: [
+      'Diese Datei beschreibt einen Titel aus der App «Depot». Ergänze oder korrigiere die Felder unter «titel» und gib die ganze Datei als JSON zurück.',
+      '«format», «version», «titel.id» und «titel.ticker» nicht ändern. «kontext» dient nur zur Information und wird beim Einlesen nicht übernommen.',
+      'Formate: Daten als JJJJ-MM-TT; Zahlen als Zahl mit Punkt; Kursschwellen in der Handelswährung des Titels; leeres Feld als "" oder null.',
+      `produktart: ${TITEL_WAHL.produktart.join(', ')}; ko_richtung: long oder short; ko_*-Felder nur bei Hebelprodukten; kauf_art: kauf oder verkauf (verkauf nur bei einer Position).`,
+      'themen: bevorzugt Namen aus kontext.themen_vorhanden; links: Liste von URLs.',
+      'Unbekanntes leer lassen, nichts erfinden. Belege unter «quellen» als {"titel", "url", "datum"}; unter «aenderungen» kurz festhalten, was geändert wurde und warum.',
+      'Beim Einlesen zeigt die App jede Änderung zur Prüfung und markiert sie als «von KI ergänzt».',
+    ],
+    titel: { id: t.id, ticker: t.ticker || '', ...felder },
+    kontext: {
+      status: STATUS_LABEL[st] || st, kategorie: ROLLE_LABEL[titelRolle(t)] || '',
+      kurs: p0 && p0.kurs != null ? { wert: p0.kurs, waehrung: p0.waehrung || '', stichtag: p0.stichtag || '' } : null,
+      einstand_kurs: p0 && p0.einstand_kurs != null ? p0.einstand_kurs : null,
+      thesen, journal: journalOfTicker(t.ticker).slice(0, 20).map(j => ({ datum: j.datum || '', art: JART[j.art] || j.art || '', text: j.text || '' })),
+      themen_vorhanden: (DATA.themenVokabular || []).slice().sort(cmpDe),
+    },
+    quellen: [], aenderungen: '',
+  };
+  const jetzt = new Date(), z = n => String(n).padStart(2, '0');
+  const stempel = `${todayISO()}_${z(jetzt.getHours())}${z(jetzt.getMinutes())}`;
+  downloadJSON(`${stempel}_titel-${slugify(t.ticker || t.name || 'titel').slice(0, 30) || 'titel'}.json`, d);
+  showToast('Kartei exportiert');
+}
+// Wert aus der Datei in die Form der App bringen; undefined = ungültig
+function titelWertAusDatei(f, art, v) {
+  if (v === undefined) return undefined;
+  if (art === 'zahl') { if (v === null || v === '') return null; const n = typeof v === 'number' ? v : parseFloat(String(v).replace(/[’' ]/g, '').replace(',', '.')); return isFinite(n) ? n : undefined; }
+  if (art === 'datum') { if (!v) return ''; return /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : undefined; }
+  if (art === 'liste') { if (v == null || v === '') return []; return Array.isArray(v) ? Array.from(new Set(v.map(x => String(x).trim()).filter(Boolean))) : undefined; }
+  if (art === 'wahl') { if (!v) return ''; const w = String(v).toLowerCase(); return TITEL_WAHL[f].includes(w) ? w : undefined; }
+  return v == null ? '' : String(v).trim();
+}
+const titelGleich = (a, b) => JSON.stringify(a == null || a === '' ? null : a) === JSON.stringify(b == null || b === '' ? null : b);
+function planTitel(d) {
+  if (d.version !== 1) throw new Error(`Version ${d.version} unbekannt.`);
+  const x = d.titel || {};
+  const t = (x.id && Store.get('titel', x.id)) || titelByTicker(x.ticker) || null;
+  if (!t && !String(x.ticker || x.name || '').trim()) throw new Error('Weder Titel noch Ticker in der Datei.');
+  const basis = t || { ticker: x.ticker || '', themen: [], links: [] };
+  const stammGesperrt = t && isImportBacked(t);
+  const aend = [], aus = [];
+  TITEL_FELDER.forEach(([f, lbl, art]) => {
+    if (!(f in x)) return;
+    const neu = titelWertAusDatei(f, art, x[f]);
+    if (neu === undefined) { aus.push(`${lbl}: Wert nicht lesbar`); return; }
+    const alt = titelFeldWert(basis, f);
+    if (titelGleich(alt, neu)) return;
+    if (stammGesperrt && TITEL_STAMM.includes(f)) { aus.push(`${lbl}: kommt aus dem Excel`); return; }
+    aend.push({ f, lbl, art, alt, neu });
+  });
+  return { kind: 'titel', d, t, neu: !t, aend, aus };
+}
+function titelWertKurz(art, v) {
+  if (v == null || v === '' || (Array.isArray(v) && !v.length)) return '–';
+  if (art === 'zahl') return fmtNum(v, v % 1 ? 2 : 0);
+  if (art === 'datum') return formatDate(v);
+  const s = Array.isArray(v) ? v.join(', ') : String(v);
+  return s.length > 90 ? s.slice(0, 89) + '…' : s;
+}
+function showTitelPlan(plan) {
+  importPlan = plan;
+  const { d } = plan, name = plan.t ? titelLabel(plan.t) : (d.titel.ticker || d.titel.name);
+  $('imTitle').textContent = plan.neu ? `Neuer Titel: ${name}` : `Kartei einlesen: ${name}`;
+  $('imSub').textContent = `exportiert ${fmtNotizDatum(d.erzeugt, true)}`;
+  let html = '';
+  if (d.aenderungen) html += `<section class="kd-sec"><h3>Zusammenfassung aus der Datei</h3><p>${escapeHtml(String(d.aenderungen))}</p></section>`;
+  html += plan.aend.length
+    ? `<section class="kd-sec"><h3>Änderungen · ${plan.aend.length}</h3><table class="tb"><thead><tr><th scope="col">Feld</th><th scope="col">bisher</th><th scope="col">neu</th></tr></thead><tbody>${
+      plan.aend.map(a => `<tr><th scope="row">${escapeHtml(a.lbl)}</th><td class="muted">${escapeHtml(titelWertKurz(a.art, a.alt))}</td><td>${escapeHtml(titelWertKurz(a.art, a.neu))}</td></tr>`).join('')}</tbody></table>
+      <p class="kd-usage">Wird als «von KI ergänzt» markiert, bis du ein Feld bearbeitest oder alles übernimmst.</p></section>`
+    : `<section class="kd-sec"><p>Keine Änderungen gegenüber der Kartei.</p></section>`;
+  if (plan.aus.length) html += `<section class="kd-sec"><h3>Nicht übernommen · ${plan.aus.length}</h3><ul class="import-list">${plan.aus.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul></section>`;
+  const q = Array.isArray(d.quellen) ? d.quellen.filter(x => x && (x.url || x.titel)) : [];
+  if (q.length) html += `<section class="kd-sec"><h3>Quellen · ${q.length}</h3><ul class="import-list">${q.slice(0, 12).map(x => `<li>${escapeHtml([x.titel, x.datum].filter(Boolean).join(', ') || x.url)}</li>`).join('')}</ul></section>`;
+  $('imBody').innerHTML = html;
+  $('imHint').textContent = '';
+  $('imApply').disabled = !plan.aend.length;
+  if (!$('importDialog').open) $('importDialog').showModal();
+  (plan.aend.length ? $('imApply') : $('importDialog').querySelector('button:not([disabled])')).focus();
+}
+function applyTitel(plan) {
+  const { d } = plan, now = nowISO();
+  let id = plan.t && plan.t.id;
+  if (!id) {
+    id = uid('titel', { ticker: d.titel.ticker, name: d.titel.name });
+    DATA.titel[id] = { ticker: d.titel.ticker || '', name: '', themen: [], thesen: [], links: [], herkunft: 'ki', quelle: 'Kartei eingelesen', modified: now };
+  }
+  const t = { ...DATA.titel[id] };
+  const ki = { ...(t.ki_felder || {}) };
+  let exitGeaendert = false;
+  plan.aend.forEach(a => {
+    t[a.f] = a.neu;
+    if (TITEL_EXIT.includes(a.f)) exitGeaendert = true; else ki[a.f] = a.neu;
+    if (a.f === 'themen') a.neu.forEach(k => { if (!DATA.themenVokabular.includes(k)) DATA.themenVokabular.push(k); });
+  });
+  if (exitGeaendert) {
+    delete t.exit_kurs; delete t.exit_richtung;
+    const unter = t.exit_unter == null ? null : t.exit_unter, ueber = t.exit_ueber == null ? null : t.exit_ueber;
+    Object.assign(t, { exit_herkunft: 'ki', exit_quelle: 'Kartei eingelesen', exit_ki: { text: t.exit_text || '', unter, ueber } });
+  }
+  const q = Array.isArray(d.quellen) ? d.quellen.filter(x => x && (x.url || x.titel)).map(x => ({ titel: String(x.titel || ''), url: String(x.url || ''), datum: String(x.datum || '') })) : [];
+  Object.assign(t, { ki_felder: ki, ki_aenderungen: String(d.aenderungen || ''), ki_quellen: q, ki_datum: todayISO(), modified: now });
+  DATA.titel[id] = t;
+  ensureVokabular(); saveLocal(); touchData();
+  $('importDialog').close(); $('imApply').disabled = false;
+  importPlan = null;
+  renderAll();
+  selectEntry('titel', id);
+  showToast(`${titelLabel(t)}: ${plan.aend.length} ${pluralize(plan.aend.length, ['Feld', 'Felder'])} übernommen, zur Prüfung markiert`);
+}
+// Felder, die noch dem eingelesenen Wert entsprechen
+function kiFelderAktiv(t) {
+  const k = t && t.ki_felder;
+  if (!k) return [];
+  return Object.keys(k).filter(f => titelGleich(titelFeldWert(t, f), k[f]));
+}
+function kiTitelBox(t) {
+  const aktiv = kiFelderAktiv(t);
+  if (!aktiv.length) return '';
+  const lbl = f => (TITEL_FELDER.find(x => x[0] === f) || [f, f])[1];
+  const q = (t.ki_quellen || []).filter(x => x.url || x.titel);
+  return `<div class="herkunft-box" id="ki-titel"><span><strong>Von KI ergänzt</strong>${t.ki_datum ? ' · ' + escapeHtml(formatDate(t.ki_datum)) : ''}: ${escapeHtml(aktiv.map(lbl).join(', '))}.
+      ${t.ki_aenderungen ? `<br>${escapeHtml(t.ki_aenderungen)}` : ''}
+      ${q.length ? `<br>Quellen: ${q.map(x => /^https?:\/\//.test(x.url) ? `<a href="${escapeHtml(x.url)}" target="_blank" rel="noopener">${escapeHtml(x.titel || x.url)}</a>` : escapeHtml(x.titel)).join(' · ')}` : ''}
+      Bearbeiten oder übernehmen entfernt die Markierung.</span>
+    <button type="button" class="btn btn-sm" id="btnKiTitelUebernehmen">als eigenes übernehmen</button></div>`;
 }
 
 /* ---------- Sicherung (eigene Daten) ---------- */
@@ -4977,6 +5183,7 @@ function wireSettings() {
   });
   // Importdialog
   $('imApply').addEventListener('click', applyImport);
+  $('importDialog').addEventListener('close', () => { $('imApply').disabled = false; });
   $('imCancel').addEventListener('click', () => { $('importDialog').close(); importPlan = null; });
   $('imClose').addEventListener('click', () => { $('importDialog').close(); importPlan = null; });
   // Datei auf das Fenster ziehen
