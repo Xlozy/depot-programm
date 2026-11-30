@@ -1471,6 +1471,7 @@ function titelByTicker(ticker) {
   const n = normalize(ticker);
   return Store.list('titel').find(t => normalize(t.ticker) === n) || null;
 }
+function isinNorm(x) { const v = String(x || '').replace(/\s+/g, '').toUpperCase(); return /^[A-Z]{2}[A-Z0-9]{9}\d$/.test(v) ? v : ''; }
 function titelLabel(t) { return t ? (t.ticker || t.name || '(ohne Kürzel)') : ''; }
 function thesenOfTitel(t) { return (t.thesen || []).map(id => Store.get('thesen', id)).filter(Boolean); }
 function titelOfThese(thId) { return Store.list('titel').filter(t => (t.thesen || []).includes(thId)); }
@@ -3813,11 +3814,21 @@ function planImport(d) {
   const brutto = d.positionen.reduce((s, p) => s + (p.wert_chf || 0), 0);
   const kz = (d.kennzahlen || {})['Bruttoexposure Wertschriften (CHF)'];
   const tickers = new Set(d.positionen.map(p => p.ticker));
-  const neu = d.positionen.filter(p => !titelByTicker(p.ticker)).map(p => p.ticker);
+  // Abgleich über die ISIN (D46): trägt das Excel ein anderes Kürzel als die Kartei, übernimmt die Kartei das Kürzel aus dem Excel
+  const imTicker = new Set([...d.positionen, ...(d.transaktionen || [])].map(p => normalize(p.ticker)));
+  const umbenennen = [];
+  [...d.positionen, ...(d.transaktionen || [])].forEach(p => {
+    const i = isinNorm(p.isin);
+    if (!p.ticker || !i || titelByTicker(p.ticker) || umbenennen.some(u => normalize(u.neu) === normalize(p.ticker))) return;
+    const t = Store.list('titel').find(t => isinNorm(t.isin) === i && !imTicker.has(normalize(t.ticker)) && !umbenennen.some(u => u.id === t.id));
+    if (t) umbenennen.push({ id: t.id, alt: t.ticker || '', neu: p.ticker, isin: i });
+  });
+  const umbenannt = new Set(umbenennen.map(u => normalize(u.neu)));
+  const neu = d.positionen.filter(p => !titelByTicker(p.ticker) && !umbenannt.has(normalize(p.ticker))).map(p => p.ticker);
   const weg = prev ? (prev.positionen || []).filter(p => p.menge > 0 && !tickers.has(p.ticker)).map(p => p.ticker) : [];
   const prevTx = new Set(prev ? (prev.transaktionen || []).map(t => t.id) : []);
   const txNeu = (d.transaktionen || []).filter(t => !prevTx.has(t.id)).length;
-  const plan = { d, prev, migrate, brutto, kz, neu, weg, txNeu, warn: [], diffs: [], mig: null };
+  const plan = { d, prev, migrate, brutto, kz, neu, umbenennen, weg, txNeu, warn: [], diffs: [], mig: null };
   if (prev && d.stichtag < prev.stichtag) plan.warn.push(`Der Stichtag ${formatDate(d.stichtag)} ist älter als der vorhandene (${formatDate(prev.stichtag)}).`);
   if (kz != null && Math.abs(kz - brutto) > 1) plan.warn.push(`Summe der Positionen (CHF ${fmtCHF(brutto)}) weicht von der Kennzahl im Excel ab (CHF ${fmtCHF(kz)}).`);
   if (migrate) {
@@ -3859,6 +3870,7 @@ function showImportPlan(plan) {
     <tr><td>Erträge · Lombard-Bewegungen</td><td class="r num">${(d.ertraege || []).length} · ${(d.lombard_journal || []).length}</td></tr>
     <tr><td>Nettovermögen laut Excel</td><td class="r num">CHF ${fmtCHF((d.kennzahlen || {})['Nettovermögen (CHF)'])}</td></tr>
   </tbody></table>${plan.prev ? `<p class="kd-usage">Ersetzt den Stand vom ${escapeHtml(formatDate(plan.prev.stichtag))} (D05).</p>` : ''}</section>`;
+  if (plan.umbenennen.length) html += `<section class="kd-sec"><h3>Kürzel angepasst · ${plan.umbenennen.length}</h3><p>Gleiche ISIN wie eine bestehende Kartei; sie übernimmt das Kürzel aus dem Excel, Journal und Pläne bleiben dabei.</p>${li(plan.umbenennen.map(u => `${u.alt || '(ohne Kürzel)'} → ${u.neu}`))}</section>`;
   if (plan.neu.length) html += `<section class="kd-sec"><h3>Neue Titel · ${plan.neu.length}</h3><p>Werden als Karteien angelegt.</p>${li(plan.neu)}</section>`;
   if (plan.weg.length) html += `<section class="kd-sec"><h3>Nicht mehr im Bestand · ${plan.weg.length}</h3><p>Die Karteien bleiben und erscheinen als «verkauft».</p>${li(plan.weg)}</section>`;
   if (plan.migrate && plan.mig) {
@@ -3897,12 +3909,21 @@ function applyImport() {
   DATA.staende['stand-' + d.depot] = { ...rest, verlauf, migriert: (prev && prev.migriert) || (plan.migrate ? heute : ''), modified: nowISO() };
   IDX = null;
 
+  // Kürzel nach ISIN übernehmen (D46), samt Journal
+  (plan.umbenennen || []).forEach(u => {
+    const t = DATA.titel[u.id];
+    if (!t || t.deleted) return;
+    const alt = normalize(u.alt);
+    DATA.titel[u.id] = { ...t, ticker: u.neu, modified: nowISO() };
+    if (alt) Store.list('journal').forEach(j => { if (normalize(j.ticker) === alt) DATA.journal[j.id] = { ...DATA.journal[j.id], ticker: u.neu, modified: nowISO() }; });
+  });
+
   // Geplante Bewegung erledigen (D38, D44): neuer Kauf bzw. Verkauf desselben Tickers ab 14 Tagen vor dem geplanten Datum
   const prevIds = new Set(prev ? (prev.transaktionen || []).map(t => t.id) : []);
   Store.list('titel').filter(t => t.kauf_zeigen).forEach(t => {
     const ab = t.kauf_datum ? addDaysISO(t.kauf_datum, -14) : '0000';
     const typ = t.kauf_art === 'verkauf' ? 'verkauf' : 'kauf';
-    const tx = (d.transaktionen || []).find(b => b.typ === typ && !prevIds.has(b.id) && normalize(b.ticker) === normalize(t.ticker) && (b.datum || '') >= ab);
+    const tx = (d.transaktionen || []).find(b => b.typ === typ && !prevIds.has(b.id) && (normalize(b.ticker) === normalize(t.ticker) || (isinNorm(t.isin) && isinNorm(b.isin) === isinNorm(t.isin))) && (b.datum || '') >= ab);
     if (tx) DATA.titel[t.id] = { ...DATA.titel[t.id], kauf_zeigen: false, kauf_erledigt: tx.datum, modified: nowISO() };
   });
 
