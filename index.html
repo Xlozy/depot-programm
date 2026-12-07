@@ -620,13 +620,57 @@ code { font-size: 12.5px; background: var(--bg); border: 1px solid var(--line-2)
 .card h3 { font-size: 12px; font-weight: 600; color: var(--muted); margin-top: 4px; }
 .mgrp { display: flex; flex-direction: column; gap: 3px; }
 .mrow { display: flex; justify-content: space-between; gap: 4px 12px; align-items: baseline; flex-wrap: wrap; }
-.mrow .mval { margin-left: auto; text-align: right; white-space: nowrap; }
+.mrow .mval { margin-left: auto; text-align: right; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tipwrap { position: relative; display: inline-flex; }
 .tipwrap .tip { display: none; position: absolute; left: 0; bottom: calc(100% + 4px); z-index: 20; white-space: nowrap; padding: 4px 8px; border: 1px solid var(--line-2); border-radius: 4px; background: var(--raised); color: var(--text); font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
 .tipwrap:hover .tip, .tipwrap:focus-within .tip { display: block; }
 .tipwrap.tip-off .tip { display: none; }
 .mrow .tip-trunc { min-width: 0; flex: 0 1 auto; max-width: 9.5em; }
 .mrow .tip-trunc.tip-full { max-width: 100%; }
+/* Portfolio (D47) */
+.ov-ansicht { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 12px; }
+.ov-hint { font-size: 12.5px; margin: 0 0 6px; }
+.tb-pos { width: 100%; table-layout: fixed; }
+.tb-pos th { padding: 0; }
+.th-sort { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 5px 8px; cursor: pointer; font: inherit; color: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.th-sort:hover { color: var(--text); }
+.th-sort:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.tb-pos th.r .th-sort { text-align: right; }
+.tb-pos th[aria-sort="ascending"], .tb-pos th[aria-sort="descending"] { color: var(--text); }
+.tb-pos td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tb-pos .c-kuerzel { width: 11%; } .tb-pos .c-name { width: 18%; } .tb-pos .c-menge { width: 7%; } .tb-pos .c-ek, .tb-pos .c-kurs { width: 8.5%; }
+.tb-pos .c-whg { width: 6%; } .tb-pos .c-ew { width: 12%; } .tb-pos .c-mw { width: 11%; } .tb-pos .c-rend { width: 9%; } .tb-pos .c-gew { width: 9%; }
+.tb-pos tr.pz { cursor: pointer; }
+.tb-pos tr.pz:hover td { background: var(--hover, color-mix(in srgb, var(--text) 5%, transparent)); }
+.tb-pos .pz-auf { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.tb-pos .pz-auf::before { content: "▸ "; color: var(--muted); }
+.tb-pos .pz-auf[aria-expanded="true"]::before { content: "▾ "; }
+.tb-pos tr.pz-det td { white-space: normal; background: var(--raised); padding: 8px 12px 10px; }
+.pz-dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 18px; margin: 0 0 8px; }
+.pz-dl dt { font-size: 11.5px; color: var(--muted); }
+.pz-dl dd { margin: 0; font-size: 13px; }
+.tb-pos tfoot td { border-top: 1px solid var(--line-2); border-bottom: none; }
+.aufschl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 4px 24px; align-items: start; }
+.aufschl .tb { width: 100%; }
+.aufschl .ov-sub { margin-top: 10px; }
+.balken { display: inline-block; width: 44px; height: 6px; margin-right: 6px; background: var(--line); border-radius: 3px; vertical-align: middle; overflow: hidden; }
+.balken > span { display: block; height: 100%; background: var(--accent); }
+.mx-wrap { max-width: 100%; }
+.tb-mx { border-collapse: separate; border-spacing: 0; width: auto; }
+.tb-mx .mx-t { position: sticky; left: 0; z-index: 1; background: var(--kartei); min-width: 92px; max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tb-mx .mx-w { white-space: nowrap; }
+.tb-mx th.mx-k { vertical-align: bottom; white-space: normal; width: 74px; min-width: 74px; font-size: 11.5px; line-height: 1.25; text-align: center; padding: 4px 4px 6px; }
+.tb-mx td.mx-c { text-align: center; padding: 4px; }
+.tb-mx td.mx-c span[aria-hidden] { font-weight: 600; color: var(--accent); }
+.tb-mx .mx-ohne { border-left: 1px solid var(--line-2); }
+.tb-mx tfoot td, .tb-mx tfoot th { font-size: 12px; }
+.tb-mx tbody tr:hover td, .tb-mx tbody tr:hover th { background: color-mix(in srgb, var(--text) 5%, var(--kartei)); }
+@media (max-width: 860px) {
+  .tb-pos .c-kuerzel { width: 31%; } .tb-pos .c-mw { width: 25%; } .tb-pos .c-rend { width: 23%; } .tb-pos .c-gew { width: 21%; }
+  .tb-pos td, .tb-pos .th-sort { padding-left: 5px; padding-right: 5px; }
+  .aufschl-grid { grid-template-columns: 1fr; }
+  .balken { display: none; }
+}
 .ov-sub { margin: 18px 0 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .tb tr.faded td { opacity: 0.5; }
 .tb tr.plan td, .tb tr.plan-detail td { background: color-mix(in srgb, var(--accent) 13%, transparent); }
@@ -1091,7 +1135,8 @@ let fOhneExit = false;
 let fTheseStatus = 'offen';        // offen (aktiv + beobachtet) | aktiv | beobachtet | aufgegeben | alle
 let fOhneBegruendung = false;
 let fLehren = false;
-let ov = { depot: 'alle', zu: {} };  // Übersicht: Depotwahl, zugeklappte Themengruppen
+let ov = { depot: 'alle', zu: {}, ansicht: 'positionen', sort: null };  // Übersicht: Depotwahl, zugeklappte Themengruppen, Ansicht, Sortierung
+const ovOffen = new Set();  // aufgeklappte Positionen (nicht gespeichert)
 
 const ROLLEN = [['kernbestand', 'Kernbestand'], ['taktisch', 'Taktisch'], ['spekulativ', 'Spekulativ'], ['erinnerung', 'Erinnerung']];
 const ROLLE_LABEL = Object.fromEntries(ROLLEN);
@@ -1113,9 +1158,9 @@ function standKurzHtml(m) {
   if (!teile.length) return '<span class="mval num muted">–</span>';
   const wert = teile[0].replace(/\s*\([^)]*\)/g, '').trim();
   const hoch = teile.find(x => /vom .*Hoch/.test(x));
-  const hochKurz = hoch ? hoch.replace(/\s*vom .*Hoch/, '') : '';
+  const hochKurz = hoch ? hoch.replace(/\s*vom .*Hoch.*/, '').replace(/\s*\([^)]*\)/g, '').trim() : '';
   const sr = `<span class="sr-only">, Stand${m.stand_datum ? ' vom ' + escapeHtml(formatDate(m.stand_datum)) : ''}</span>`;
-  return `<span class="mval num ${m.einstieg_erreicht ? 'warn-t' : 'muted'}">${sr}${escapeHtml(wert)}${hochKurz ? ` · <span class="${/^[−-]/.test(hochKurz) ? 'neg' : ''}">${escapeHtml(hochKurz)}</span><span class="sr-only"> vom Hoch</span>` : ''}</span>`;
+  return `<span class="mval num ${m.einstieg_erreicht ? 'warn-t' : 'muted'}" title="${escapeHtml(m.stand)}">${sr}${escapeHtml(wert)}${hochKurz ? ` · <span class="${/^[−-]/.test(hochKurz) ? 'neg' : ''}">${escapeHtml(hochKurz)}</span><span class="sr-only"> vom Hoch</span>` : ''}</span>`;
 }
 function standVonKi(m) { return !!(m && m.stand_herkunft === 'ki' && m.stand && m.stand === m.stand_ki_wert); }
 const ROLLE_BEZUG = { P: 'Profiteur', E: 'exponiert', H: 'Absicherung', 'P/E': 'Profiteur und exponiert', 'E/P': 'exponiert und Profiteur' };
@@ -1438,6 +1483,44 @@ function exitVonKi(t) {
 // Geplante Bewegung (D44): Watchlist kauft, Position kauft zu oder verkauft
 function bewegungArt(t) { return titelStatus(t) === 'position' && t.kauf_art === 'verkauf' ? 'verkauf' : 'kauf'; }
 function bewegungLabel(t) { return bewegungArt(t) === 'verkauf' ? 'Verkauf' : titelStatus(t) === 'position' ? 'Zukauf' : 'Kauf'; }
+// Karteien mit derselben ISIN (D47)
+function titelGleicheIsin(t) {
+  const i = isinNorm(t && t.isin);
+  return i ? Store.list('titel').filter(x => x.id !== t.id && isinNorm(x.isin) === i) : [];
+}
+function doppeltBox(t) {
+  const d = titelGleicheIsin(t);
+  if (!d.length) return '';
+  const ziel = d.find(x => titelStatus(x) === 'position') || d[0];
+  const hier = titelStatus(t) === 'position' && titelStatus(ziel) !== 'position';
+  return `<div class="warn-box" id="doppelt"><span>Gleiche ISIN wie ${d.map(x => `<button type="button" class="lnk" data-go-type="titel" data-go-id="${escapeHtml(x.id)}">${escapeHtml(titelLabel(x))}</button> (${escapeHtml(STATUS_LABEL[titelStatus(x)] || titelStatus(x))})`).join(', ')}.
+    ${hier ? `Zusammenführen übernimmt die Angaben von ${escapeHtml(titelLabel(ziel))} in diese Kartei und löscht jene.` : `Zusammenführen übernimmt die Angaben dieser Kartei in ${escapeHtml(titelLabel(ziel))} und löscht diese.`}</span>
+    <button type="button" class="btn btn-sm" id="btnZusammen" data-quelle="${escapeHtml(hier ? ziel.id : t.id)}" data-ziel="${escapeHtml(hier ? t.id : ziel.id)}">Zusammenführen</button></div>`;
+}
+const MERGE_TEXT = ['kurznotiz', 'warum', 'einstieg_text', 'exit_text', 'notiz'];
+const MERGE_WERT = ['exit_unter', 'exit_ueber', 'naechste_pruefung', 'produktart', 'rolle_eigen', 'ko_basiswert', 'ko_richtung', 'ko_schwelle', 'ko_finanzierung', 'ko_hebel', 'ko_emittent', 'ko_basis', 'ko_datum', 'einstieg_erreicht'];
+function titelZusammenfuehren(quelleId, zielId) {
+  const q = Store.get('titel', quelleId), z = Store.get('titel', zielId);
+  if (!q || !z) return;
+  const f = {};
+  MERGE_TEXT.forEach(k => {
+    const a = String(z[k] || '').trim(), b = String(q[k] || '').trim();
+    if (b && !a) f[k] = q[k];
+    else if (b && a && normalize(a) !== normalize(b)) f[k] = `${z[k]}\n\n(aus ${titelLabel(q)}) ${q[k]}`;
+  });
+  MERGE_WERT.forEach(k => { if ((z[k] == null || z[k] === '') && q[k] != null && q[k] !== '') f[k] = q[k]; });
+  ['themen', 'thesen', 'links'].forEach(k => { const u = Array.from(new Set([...(z[k] || []), ...(q[k] || [])])); if (u.length !== (z[k] || []).length) f[k] = u; });
+  if (q.kauf_zeigen && !z.kauf_zeigen) ['kauf_zeigen', 'kauf_art', 'kauf_datum', 'kauf_menge', 'kauf_betrag', 'kauf_limite', 'kauf_depot'].forEach(k => { if (q[k] != null) f[k] = q[k]; });
+  if (q.exit_herkunft === 'ki' && !z.exit_herkunft && f.exit_text === q.exit_text) Object.assign(f, { exit_herkunft: q.exit_herkunft, exit_ki: q.exit_ki, exit_quelle: q.exit_quelle });
+  if (Object.keys(f).length) Store.put('titel', zielId, f);
+  const alt = normalize(q.ticker);
+  if (alt && alt !== normalize(z.ticker)) Store.list('journal').forEach(j => { if (normalize(j.ticker) === alt) DATA.journal[j.id] = { ...DATA.journal[j.id], ticker: z.ticker || z.name, modified: nowISO() }; });
+  deleteWithIntegrity('titel', quelleId);
+  saveLocal(); touchData();
+  showToast(`${titelLabel(q)} in ${titelLabel(z)} zusammengeführt`);
+  selectEntry('titel', zielId);
+  renderAll();
+}
 function istErinnerung(t) { return titelRolle(t) === 'erinnerung'; }
 function exitOffen(t) { return !istKern(t) && !istErinnerung(t) && (!hatExit(t) || exitVonKi(t)); }
 function hatExit(t) { return !!String(t.exit_text || '').trim() || exitUnter(t) != null || exitUeber(t) != null; }
@@ -2407,6 +2490,8 @@ const scheduleListRefresh = debounce(() => { renderListe(); markSelectedRow(); u
 
 function patch(type, id, fields) {
   if (!Store.get(type, id)) return;
+  // Geplante Bewegung: Buchungen merken, die beim Planen schon bekannt sind; nur neue erledigen den Plan (D47)
+  if (type === 'titel' && !('kauf_bekannt' in fields) && ['kauf_zeigen', 'kauf_datum', 'kauf_art'].some(k => k in fields)) fields = { ...fields, kauf_bekannt: buchungenVonTitel({ ...Store.get(type, id), ...fields }).map(b => b.id) };
   Store.put(type, id, fields);
   if (draftNew && draftNew.id === id && !isEmptyDraft(type, Store.get(type, id))) draftNew = null;
   scheduleListRefresh();
@@ -2758,7 +2843,7 @@ function titelBody(t) {
   const st = titelStatus(t);
   const pos = positionenOf(t);
   const rel = titelRels(t);
-  let html = kiTitelBox(t);
+  let html = kiTitelBox(t) + doppeltBox(t);
   // ---- Zahlen
   if (st === 'position') {
     const menge = pos.reduce((s, p) => s + (p.menge || 0), 0);
@@ -2906,6 +2991,12 @@ function wireTitelBody(host, t) {
     renderKartei();
   }); };
   kiBtn();
+  const zb = $('btnZusammen');
+  if (zb) { let scharf = false, tm = null; zb.addEventListener('click', () => {
+    if (!scharf) { scharf = true; zb.textContent = 'Wirklich zusammenführen?'; zb.classList.add('confirming'); tm = setTimeout(() => { scharf = false; zb.textContent = 'Zusammenführen'; zb.classList.remove('confirming'); }, 6000); return; }
+    clearTimeout(tm); titelZusammenfuehren(zb.dataset.quelle, zb.dataset.ziel);
+  }); }
+  host.querySelectorAll('#doppelt [data-go-type]').forEach(b => b.addEventListener('click', () => selectEntry('titel', b.dataset.goId, { focusKartei: true })));
   kiFelderAktiv(t).forEach(f => { const el = $('kf-' + f); if (el) el.addEventListener('change', () => setTimeout(() => {
     const cur = Store.get('titel', id), aktiv = kiFelderAktiv(cur);
     if (aktiv.includes(f)) return;
@@ -3450,17 +3541,18 @@ function ovDepots() { const all = depotsAll(); return ov.depot === 'alle' || !al
 function saveOv() { try { localStorage.setItem(OV_KEY, JSON.stringify(ov)); } catch (e) {} }
 
 function gesamtstand(depots) {
-  let brutto = 0, saldo = 0, kredit = 0, limite = 0, stichtage = [];
+  let brutto = 0, saldo = 0, kredit = 0, guthaben = 0, limite = 0, stichtage = [];
   depots.forEach(d => {
     const s = standOf(d);
     if (!s) return;
     stichtage.push(s.stichtag);
     (s.positionen || []).forEach(p => { brutto += p.wert_chf || 0; });
-    (s.konten || []).forEach(k => { saldo += k.saldo_chf || 0; if ((k.saldo_chf || 0) < 0) kredit -= k.saldo_chf; });
+    // Kredit = Saldo aller Konten netto (D47): Guthaben in einer Währung verrechnet sich mit Schulden in einer anderen
+    const sd = (s.konten || []).reduce((a, k) => a + (k.saldo_chf || 0), 0);
+    saldo += sd; kredit += Math.max(0, -sd); guthaben += Math.max(0, sd);
     limite += (s.lombard && s.lombard.limite_chf) || 0;
   });
   const netto = brutto + saldo;
-  const guthaben = saldo + kredit;   // Summe der positiven Saldi
   return { brutto, netto, kredit, limite, frei: Math.max(0, limite - kredit) + guthaben, hebel: netto > 0 ? brutto / netto : null, stichtage };
 }
 
@@ -3642,6 +3734,117 @@ function renderOverview() {
       <div class="tb-wrap"><table class="tb tb-fix"><caption class="sr-only">${escapeHtml(k)}</caption>${cols}<thead class="sr-only-head">${head}</thead><tbody>${arr.slice().sort((a, b) => (a.plan - b.plan) || b.wert - a.wert).map(row).join('')}</tbody></table></div>
     </details>`).join('');
 
+  // ---- Portfolio (D47): Positionen sortierbar, Aufschlüsselung, Themen-Matrix ----
+  const ansicht = ['positionen', 'aufschl', 'matrix', 'gruppen'].includes(ov.ansicht) ? ov.ansicht : 'positionen';
+  const fmtKurs = v => v == null ? '–' : fmtNum(v, Math.abs(v) >= 1000 ? 0 : Math.abs(v) >= 1 ? 2 : 4);
+  const fmtStk = v => v == null ? '–' : fmtNum(v, v % 1 ? (Math.abs(v) < 10 ? 4 : 2) : 0);
+  const pz = posAll.map(x => {
+    const menge = x.pos.reduce((a, p) => a + (p.menge || 0), 0);
+    const mitEk = x.pos.filter(p => p.einstand_kurs != null && p.menge);
+    const ek = mitEk.length && menge ? mitEk.reduce((a, p) => a + p.einstand_kurs * p.menge, 0) / mitEk.reduce((a, p) => a + p.menge, 0) : null;
+    const p0 = x.pos.slice().sort((a, b) => String(b.stichtag || '').localeCompare(String(a.stichtag || '')))[0] || {};
+    return { x, kuerzel: titelLabel(x.t), name: x.t.name || '', menge, ek, kurs: p0.kurs != null ? p0.kurs : null, whg: p0.waehrung || x.t.waehrung || '',
+      ew: x.einstand, mw: x.wert, rend: x.einstand > 0 ? x.wert / x.einstand - 1 : null, gew: g.brutto ? x.wert / g.brutto : null };
+  });
+  const PZ_SPALTEN = [['kuerzel', 'Kürzel', ''], ['name', 'Name', ''], ['menge', 'Stück', 'r'], ['ek', 'Einstand', 'r'], ['kurs', 'Kurs', 'r'], ['whg', 'Whg.', ''],
+    ['ew', 'Einstandswert', 'r'], ['mw', 'Marktwert', 'r'], ['rend', 'Rendite', 'r'], ['gew', 'Gewicht', 'r']];
+  const pzSpalten = mobil ? PZ_SPALTEN.filter(c => ['kuerzel', 'mw', 'rend', 'gew'].includes(c[0])).map(c => [c[0], { mw: 'Wert', rend: 'Rend.', gew: 'Gew.' }[c[0]] || c[1], c[2]]) : PZ_SPALTEN;
+  const so = ov.sort && PZ_SPALTEN.some(c => c[0] === ov.sort.k) ? ov.sort : { k: 'gew', dir: -1 };
+  pz.sort((a, b) => {
+    const u = a[so.k], v = b[so.k];
+    if (typeof u === 'string' || typeof v === 'string') return so.dir * cmpDe(String(u || ''), String(v || ''));
+    if (u == null) return 1; if (v == null) return -1;
+    return so.dir * (u - v) || cmpDe(a.kuerzel, b.kuerzel);
+  });
+  const pzZelle = (z, k) => {
+    if (k === 'kuerzel') {
+      const punkte = multi ? ' ' + Array.from(new Set(z.x.pos.map(p => p.depot))).sort().map(d => `<span class="dpunkt" style="--dc:${depotFarbe(d)}" title="${escapeHtml(depotLabel(d))}"></span><span class="sr-only"> ${escapeHtml(depotLabel(d))}</span>`).join('') : '';
+      return `<button type="button" class="lnk pz-auf trunc" aria-expanded="${ovOffen.has(z.x.t.id)}" aria-controls="pzd-${escapeHtml(z.x.t.id)}" title="${escapeHtml([z.kuerzel, z.name].filter(Boolean).join(' · '))}">${escapeHtml(z.kuerzel)}<span class="sr-only">${z.name && z.name !== z.kuerzel ? ', ' + escapeHtml(z.name) : ''}, Details</span></button>${punkte}`;
+    }
+    if (k === 'name') return `<span title="${escapeHtml(z.name)}">${escapeHtml(z.name)}</span>`;
+    if (k === 'menge') return fmtStk(z.menge);
+    if (k === 'ek') return fmtKurs(z.ek);
+    if (k === 'kurs') return fmtKurs(z.kurs);
+    if (k === 'whg') return escapeHtml(z.whg);
+    if (k === 'ew') return fmtCHF(z.ew);
+    if (k === 'mw') return fmtCHF(z.mw);
+    if (k === 'rend') return `<span class="${z.rend != null && z.rend < 0 ? 'neg' : ''}">${fmtPct(z.rend, 1)}</span>`;
+    if (k === 'gew') return fmtPct(z.gew, 1, false);
+    return '';
+  };
+  const pzDetail = z => {
+    const t = z.x.t, dl = [];
+    const dd = (l, v) => { if (v) dl.push(`<div><dt>${l}</dt><dd>${v}</dd></div>`); };
+    if (mobil) {
+      dd('Name', escapeHtml(z.name));
+      dd('Stück', fmtStk(z.menge));
+      dd('Einstand · Kurs', `${fmtKurs(z.ek)} · ${fmtKurs(z.kurs)} ${escapeHtml(z.whg)}`);
+      dd('Einstandswert', 'CHF ' + fmtCHF(z.ew));
+    }
+    if (multi && z.x.pos.length > 1) dd('Je Depot', depWerte(z.x).map(([d, v]) => `${depotChip(d)} ${fmtCHF(v)}`).join(' · '));
+    dd('Kategorie', escapeHtml(ROLLE_LABEL[titelRolle(t)] || ''));
+    dd('Themen', escapeHtml(themenOf(t).join(', ')));
+    dd('Warum', escapeHtml(t.kurznotiz || t.warum || ''));
+    const ex = [t.exit_text, exitKurzText(t) ? 'Kurs ' + exitKurzText(t) : ''].filter(Boolean).join(' · ');
+    dd('Exit-Kriterium', ex ? escapeHtml(ex) : istKern(t) ? '<span class="muted">Kern, keines</span>' : '<span class="warn-t">fehlt</span>');
+    dd('Nächste Prüfung', t.naechste_pruefung ? `<span class="${pruefungFaellig(t) ? 'warn-t' : ''}">${escapeHtml(formatDate(t.naechste_pruefung))}</span>` : '');
+    if (t.kauf_zeigen) dd('Geplant', escapeHtml([`${bewegungLabel(t)} ${formatDate(t.kauf_datum)}`, t.kauf_menge != null ? fmtStk(t.kauf_menge) + ' Stk.' : '', t.kauf_betrag != null ? 'CHF ' + fmtCHF(t.kauf_betrag) : ''].filter(Boolean).join(' · ')));
+    if (istHebel(t)) dd('Produkt', escapeHtml(produktZeile(t)));
+    return `<dl class="pz-dl">${dl.join('')}</dl><button type="button" class="btn btn-sm" data-go-type="titel" data-go-id="${escapeHtml(t.id)}">Kartei öffnen</button>`;
+  };
+  const sumEw = pz.reduce((a, z) => a + (z.ew || 0), 0), sumMw = pz.reduce((a, z) => a + (z.mw || 0), 0);
+  const posTabelle = `<div class="tb-wrap"><table class="tb tb-pos"><caption class="sr-only">Positionen, sortiert nach ${escapeHtml((PZ_SPALTEN.find(c => c[0] === so.k) || [])[1] || '')}</caption>
+    <thead><tr>${pzSpalten.map(([k, l, c]) => `<th scope="col" class="${c} c-${k}" aria-sort="${so.k === k ? (so.dir < 0 ? 'descending' : 'ascending') : 'none'}"><button type="button" class="th-sort" data-sort="${k}">${l}<span class="sort-pfeil" aria-hidden="true">${so.k === k ? (so.dir < 0 ? ' ↓' : ' ↑') : ''}</span></button></th>`).join('')}</tr></thead>
+    <tbody>${pz.map(z => `<tr class="pz${z.x.t.kauf_zeigen ? ' plan' : istErinnerung(z.x.t) ? ' faded' : ''}" data-tid="${escapeHtml(z.x.t.id)}">${pzSpalten.map(([k, , c]) => `<td class="${c} c-${k}${c === 'r' ? ' num' : ''}">${pzZelle(z, k)}</td>`).join('')}</tr>
+      <tr class="pz-det" id="pzd-${escapeHtml(z.x.t.id)}"${ovOffen.has(z.x.t.id) ? '' : ' hidden'}><td colspan="${pzSpalten.length}">${pzDetail(z)}</td></tr>`).join('')}</tbody>
+    <tfoot><tr class="tb-sum">${pzSpalten.map(([k, , c]) => `<td class="${c} c-${k}${c === 'r' ? ' num' : ''}">${k === 'kuerzel' ? 'Total' : k === 'ew' ? fmtCHF(sumEw) : k === 'mw' ? fmtCHF(sumMw) : k === 'rend' ? fmtPct(sumEw > 0 ? sumMw / sumEw - 1 : null, 1) : k === 'gew' ? '100 %' : ''}</td>`).join('')}</tr></tfoot></table></div>`;
+  const geplantHtml = geplant.length ? `<h3 class="ov-sub">Geplant</h3><div class="tb-wrap"><table class="tb"><caption class="sr-only">Geplante Käufe</caption><tbody>${geplant.map(x => `<tr class="plan"><td>${ovLink('titel', x.t.id, titelLabel(x.t), 'trunc', x.t.name || '')}</td>
+      <td class="${x.t.kauf_datum && x.t.kauf_datum <= heute ? 'warn-t' : ''}">Kauf ${escapeHtml(datumKurz(x.t.kauf_datum)) || '–'}</td><td class="r num">${x.t.kauf_betrag != null ? 'CHF ' + fmtCHF(x.t.kauf_betrag) : ''}</td></tr>
+      ${produktZeile(x.t) ? `<tr class="plan-detail"><td colspan="3">${escapeHtml(produktZeile(x.t))}</td></tr>` : ''}`).join('')}</tbody></table></div>` : '';
+
+  // Aufschlüsselung
+  const balken = w => `<span class="balken" aria-hidden="true"><span style="width:${Math.max(0, Math.min(100, (w || 0) * 100)).toFixed(1)}%"></span></span>`;
+  const gruppenTab = (titel, eintraege, reihe) => {
+    const m = new Map();
+    eintraege.forEach(([k, w, e]) => { const o = m.get(k) || { w: 0, e: 0 }; o.w += w || 0; o.e += e || 0; m.set(k, o); });
+    const zeilen = Array.from(m.entries()).sort((a, b) => reihe ? (reihe.indexOf(a[0]) + 1 || 99) - (reihe.indexOf(b[0]) + 1 || 99) : b[1].w - a[1].w);
+    const tw = zeilen.reduce((a, [, o]) => a + o.w, 0), te = zeilen.reduce((a, [, o]) => a + o.e, 0);
+    return `<section class="aufschl"><h3 class="ov-sub">${titel}</h3><div class="tb-wrap"><table class="tb"><caption class="sr-only">${titel}</caption>
+      <thead><tr><th scope="col">Gruppe</th><th scope="col" class="r">Wert CHF</th><th scope="col" class="r">Gewicht</th>${mobil ? '' : '<th scope="col" class="r">Einstand CHF</th>'}<th scope="col" class="r">Perf.</th></tr></thead>
+      <tbody>${zeilen.map(([k, o]) => `<tr><th scope="row">${escapeHtml(k)}</th><td class="r num">${fmtCHF(o.w)}</td><td class="r num">${balken(g.brutto ? o.w / g.brutto : 0)}${fmtPct(g.brutto ? o.w / g.brutto : null, 1, false)}</td>${mobil ? '' : `<td class="r num">${fmtCHF(o.e)}</td>`}<td class="r num ${o.e > 0 && o.w < o.e ? 'neg' : ''}">${fmtPct(o.e > 0 ? o.w / o.e - 1 : null, 1)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr class="tb-sum"><th scope="row">Total</th><td class="r num">${fmtCHF(tw)}</td><td class="r num">${fmtPct(g.brutto ? tw / g.brutto : null, 0, false)}</td>${mobil ? '' : `<td class="r num">${fmtCHF(te)}</td>`}<td class="r num">${fmtPct(te > 0 ? tw / te - 1 : null, 1)}</td></tr></tfoot></table></div></section>`;
+  };
+  const ROLLE_REIHE = ['Kernbestand', 'Taktisch', 'Spekulativ', 'Erinnerung', 'ohne Kategorie'];
+  const proPos = fn => posAll.flatMap(x => x.pos.map(p => [fn(p, x), p.wert_chf || 0, p.einstand_chf || 0]));
+  let kum = 0;
+  const top = pz.slice().sort((a, b) => b.mw - a.mw).slice(0, 10);
+  const topHtml = `<section class="aufschl"><h3 class="ov-sub">Grösste zehn Positionen</h3><div class="tb-wrap"><table class="tb"><caption class="sr-only">Grösste zehn Positionen</caption>
+    <thead><tr><th scope="col">Titel</th><th scope="col" class="r">Wert CHF</th><th scope="col" class="r">Gewicht</th><th scope="col" class="r">kumuliert</th></tr></thead>
+    <tbody>${top.map(z => { kum += z.gew || 0; return `<tr><th scope="row">${ovLink('titel', z.x.t.id, z.kuerzel, 'trunc', z.name)}</th><td class="r num">${fmtCHF(z.mw)}</td><td class="r num">${balken(z.gew)}${fmtPct(z.gew, 1, false)}</td><td class="r num muted">${fmtPct(kum, 1, false)}</td></tr>`; }).join('')}</tbody></table></div></section>`;
+  const aufschlHtml = `<div class="aufschl-grid">
+    ${gruppenTab('Nach Kategorie', posAll.map(x => [ROLLE_LABEL[titelRolle(x.t)] || 'ohne Kategorie', x.wert, x.einstand]), ROLLE_REIHE)}
+    ${gruppenTab('Nach Anlageklasse', proPos(p => p.anlageklasse || 'ohne Angabe'))}
+    ${gruppenTab('Nach Währung', proPos((p, x) => p.waehrung || x.t.waehrung || 'ohne Angabe'))}
+    ${multi ? gruppenTab('Nach Depot', proPos(p => depotLabel(p.depot))) : ''}
+    ${topHtml}</div>`;
+
+  // Themen-Matrix wie im Excel: Zeilen Titel, Spalten Themen, Summen als Obergrenzen
+  const thSum = new Map();
+  posAll.forEach(x => themenOf(x.t).forEach(k => thSum.set(k, (thSum.get(k) || 0) + x.wert)));
+  const thCols = Array.from(thSum.keys()).sort((a, b) => thSum.get(b) - thSum.get(a) || cmpDe(a, b));
+  const ohne = posAll.filter(x => !themenOf(x.t).length);
+  const mxRows = posAll.slice().sort((a, b) => b.wert - a.wert);
+  const kreuz = '<span aria-hidden="true">×</span><span class="sr-only">ja</span>';
+  const mxSum = [['CHF-Obergrenze', k => fmtCHF(k === null ? ohne.reduce((a, x) => a + x.wert, 0) : thSum.get(k))],
+    ['Anteil am Brutto', k => fmtPct(g.brutto ? (k === null ? ohne.reduce((a, x) => a + x.wert, 0) : thSum.get(k)) / g.brutto : null, 0, false)],
+    ['Anzahl Titel', k => String(k === null ? ohne.length : posAll.filter(x => themenOf(x.t).includes(k)).length)]];
+  const matrixHtml = thCols.length ? `<div class="tb-wrap mx-wrap"><table class="tb tb-mx"><caption class="sr-only">Themen-Matrix: Titel und ihre Themen</caption>
+    <thead><tr><th scope="col" class="mx-t">Titel</th><th scope="col" class="r mx-w">Wert CHF</th>${thCols.map(k => `<th scope="col" class="mx-k"><span>${escapeHtml(k)}</span></th>`).join('')}<th scope="col" class="mx-k mx-ohne"><span>ohne Thema</span></th></tr></thead>
+    <tbody>${mxRows.map(x => { const th = themenOf(x.t); return `<tr><th scope="row" class="mx-t">${ovLink('titel', x.t.id, titelLabel(x.t), 'trunc', x.t.name || '')}</th><td class="r num mx-w">${fmtCHF(x.wert)}</td>${thCols.map(k => `<td class="mx-c">${th.includes(k) ? kreuz : ''}</td>`).join('')}<td class="mx-c mx-ohne">${th.length ? '' : kreuz}</td></tr>`; }).join('')}</tbody>
+    <tfoot>${mxSum.map(([l, f]) => `<tr class="tb-sum"><th scope="row" class="mx-t" colspan="2">${l}</th>${thCols.map(k => `<td class="mx-c num">${f(k)}</td>`).join('')}<td class="mx-c num mx-ohne">${f(null)}</td></tr>`).join('')}</tfoot></table></div>
+    <p class="kd-usage">Ein Titel kann mehreren Themen angehören: die Summen je Thema überlappen. Als Anteil lesbar ist nur «ohne Thema».</p>`
+    : `<p class="muted">Noch keine Themen bei den Positionen. Themen legst du in der Kartei eines Titels fest.</p>`;
+
 
   // Märkte
   const instr = Store.list('maerkte').filter(m => m.art !== 'termin');
@@ -3702,10 +3905,14 @@ function renderOverview() {
     </section>
     <div class="ov-row">
       <section class="card ov-bestand" aria-labelledby="ovh-bestand">
-        <div class="mrow"><h2 id="ovh-bestand">Bestand nach Thema</h2><span class="muted">${posAll.length} Positionen · ein Titel kann mehreren Themen angehören</span></div>
+        <div class="mrow"><h2 id="ovh-bestand">Bestand</h2><span class="muted">${posAll.length} Positionen · Werte in CHF, Kurse in Handelswährung</span></div>
+        <div class="ov-ansicht" role="group" aria-label="Ansicht">${[['positionen', 'Positionen'], ['aufschl', 'Aufschlüsselung'], ['matrix', 'Themen-Matrix'], ['gruppen', 'Nach Thema']].map(([v, l]) => `<button type="button" class="toggle" data-ovansicht="${v}" aria-pressed="${ansicht === v}">${l}</button>`).join('')}</div>
         ${zuPruefen.length ? `<div class="strip" role="group" aria-label="Zu prüfen"><span class="strip-label">Zu prüfen</span>${zuPruefen.join('')}</div>` : ''}
-        <div class="grp-list"><div class="grp-head" aria-hidden="true"><div class="tb-wrap"><table class="tb tb-fix">${cols}<thead>${head}</thead></table></div></div>${groupsHtml}</div>
-        ${hebelHtml ? `<h3 id="ovh-hebel" class="ov-sub">Hebelprodukte</h3>${hebelHtml}` : ''}
+        ${ansicht === 'positionen' ? posTabelle + geplantHtml : ''}
+        ${ansicht === 'aufschl' ? aufschlHtml : ''}
+        ${ansicht === 'matrix' ? matrixHtml : ''}
+        ${ansicht === 'gruppen' ? `<p class="muted ov-hint">Ein Titel kann mehreren Themen angehören.</p><div class="grp-list"><div class="grp-head" aria-hidden="true"><div class="tb-wrap"><table class="tb tb-fix">${cols}<thead>${head}</thead></table></div></div>${groupsHtml}</div>` : ''}
+        ${hebelHtml && ansicht !== 'matrix' && ansicht !== 'aufschl' ? `<h3 id="ovh-hebel" class="ov-sub">Hebelprodukte</h3>${hebelHtml}` : ''}
       </section>
       <div class="ov-rechts">
         <section class="card ov-maerkte" aria-labelledby="ovh-maerkte"><h2 id="ovh-maerkte">Märkte</h2>${marktHtml}</section>
@@ -3733,6 +3940,26 @@ function renderOverview() {
   host.querySelectorAll('[data-ovdepot]').forEach(b => b.addEventListener('click', () => {
     ov.depot = b.dataset.ovdepot; saveOv(); renderOverview();
     const nb = host.querySelector(`[data-ovdepot="${CSS.escape(ov.depot)}"]`); if (nb) nb.focus();
+  }));
+  host.querySelectorAll('[data-ovansicht]').forEach(b => b.addEventListener('click', () => {
+    ov.ansicht = b.dataset.ovansicht; saveOv(); renderOverview();
+    const nb = host.querySelector(`[data-ovansicht="${ov.ansicht}"]`); if (nb) nb.focus();
+  }));
+  host.querySelectorAll('.th-sort').forEach(b => b.addEventListener('click', () => {
+    const k = b.dataset.sort, cur = ov.sort || { k: 'gew', dir: -1 };
+    ov.sort = { k, dir: cur.k === k ? -cur.dir : (['kuerzel', 'name', 'whg'].includes(k) ? 1 : -1) };
+    saveOv(); renderOverview();
+    const nb = host.querySelector(`.th-sort[data-sort="${k}"]`); if (nb) nb.focus();
+  }));
+  const pzToggle = (tid) => {
+    const det = $('pzd-' + tid), btn = host.querySelector(`tr.pz[data-tid="${CSS.escape(tid)}"] .pz-auf`);
+    if (!det || !btn) return;
+    const auf = det.hidden; det.hidden = !auf; btn.setAttribute('aria-expanded', String(auf));
+    if (auf) ovOffen.add(tid); else ovOffen.delete(tid);
+  };
+  host.querySelectorAll('tr.pz').forEach(tr => tr.addEventListener('click', e => {
+    if (e.target.closest('a, button:not(.pz-auf), input')) return;
+    pzToggle(tr.dataset.tid);
   }));
   host.querySelectorAll('details.grp').forEach(d => d.addEventListener('toggle', () => {
     if (d.open) delete ov.zu[d.dataset.grp]; else ov.zu[d.dataset.grp] = 1;
@@ -3900,7 +4127,7 @@ function applyImport() {
   const prev = plan.prev;
   const heute = todayISO();
   const konten = d.konten || [];
-  const kredit = konten.reduce((s, k) => s + ((k.saldo_chf || 0) < 0 ? -k.saldo_chf : 0), 0);
+  const kredit = Math.max(0, -konten.reduce((s, k) => s + (k.saldo_chf || 0), 0));   // netto (D47)
   const netto = plan.brutto + konten.reduce((s, k) => s + (k.saldo_chf || 0), 0);
   const verlauf = ((prev && prev.verlauf) || []).filter(v => v.stichtag !== d.stichtag);
   verlauf.push({ stichtag: d.stichtag, brutto_chf: Math.round(plan.brutto), netto_chf: Math.round(netto), kredit_chf: Math.round(kredit) });
@@ -3923,7 +4150,8 @@ function applyImport() {
   Store.list('titel').filter(t => t.kauf_zeigen).forEach(t => {
     const ab = t.kauf_datum ? addDaysISO(t.kauf_datum, -14) : '0000';
     const typ = t.kauf_art === 'verkauf' ? 'verkauf' : 'kauf';
-    const tx = (d.transaktionen || []).find(b => b.typ === typ && !prevIds.has(b.id) && (normalize(b.ticker) === normalize(t.ticker) || (isinNorm(t.isin) && isinNorm(b.isin) === isinNorm(t.isin))) && (b.datum || '') >= ab);
+    const bek = Array.isArray(t.kauf_bekannt) ? new Set(t.kauf_bekannt) : null;
+    const tx = (d.transaktionen || []).find(b => b.typ === typ && (bek ? !bek.has(b.id) : !prevIds.has(b.id)) && (b.datum || '') >= ab && (normalize(b.ticker) === normalize(t.ticker) || (isinNorm(t.isin) && isinNorm(b.isin) === isinNorm(t.isin))) && (b.datum || '') >= ab);
     if (tx) DATA.titel[t.id] = { ...DATA.titel[t.id], kauf_zeigen: false, kauf_erledigt: tx.datum, modified: nowISO() };
   });
 
@@ -5372,15 +5600,32 @@ function repariereJournal() {
   return n;
 }
 
+function alleBuchungen() { return Object.values(DATA.staende || {}).filter(s => s && !s.deleted).flatMap(s => s.transaktionen || []); }
+function buchungPasst(b, t) { return normalize(b.ticker) === normalize(t.ticker) || (!!isinNorm(t.isin) && isinNorm(b.isin) === isinNorm(t.isin)); }
+function buchungenVonTitel(t) { return alleBuchungen().filter(b => buchungPasst(b, t)); }
+function reparierePlaene() {
+  let n = 0;
+  const txs = alleBuchungen();
+  Store.list('titel').filter(t => t.kauf_zeigen && isinNorm(t.isin)).forEach(t => {
+    const ab = t.kauf_datum ? addDaysISO(t.kauf_datum, -14) : '0000';
+    const typ = t.kauf_art === 'verkauf' ? 'verkauf' : 'kauf';
+    const tx = txs.find(b => b.typ === typ && isinNorm(b.isin) === isinNorm(t.isin) && normalize(b.ticker) !== normalize(t.ticker) && !(t.kauf_bekannt || []).includes(b.id) && (b.datum || '') >= ab);
+    if (tx) { DATA.titel[t.id] = { ...DATA.titel[t.id], kauf_zeigen: false, kauf_erledigt: tx.datum, modified: nowISO() }; n++; }
+  });
+  if (n) { saveLocal(); touchData(); }
+  return n;
+}
+
 function initApp() {
   loadLocal();
   repariereJournal();
+  reparierePlaene();
   loadLayout();
   try {
     const s = JSON.parse(localStorage.getItem(SORT_KEY) || '{}');
     AREAS.forEach(a => { if (s[a] && SORT_OPTIONS[a].some(([v]) => v === s[a])) listSort[a] = s[a]; });
     const o = JSON.parse(localStorage.getItem(OV_KEY) || 'null');
-    if (o && typeof o === 'object') ov = { depot: o.depot || 'alle', zu: o.zu || {} };
+    if (o && typeof o === 'object') ov = { depot: o.depot || 'alle', zu: o.zu || {}, ansicht: o.ansicht || 'positionen', sort: o.sort && o.sort.k ? o.sort : null };
   } catch (e) {}
   const ks = localStorage.getItem(KNOTEN_SORT_KEY);
   if (ks === 'az' || ks === 'haeufigkeit') knotenSort = ks;
